@@ -9,11 +9,12 @@ phase below should be agent-drivable and self-validating. The only human-gated s
 - [x] Locate the screen seam (`engine.service` → Qt/`/dev/fb0`) and UART shell (`ttyS2`).
 - [x] Install firmware + recovery tooling (`rkdeveloptool` et al.).
 
-## Phase 1 — The AZ01 toolchain (zero risk)
-- [ ] `tools/az01.py` — unpack an AZ01 image into its partitions (header, splash, recoverysplash, rootfs).
-- [ ] Repack partitions → AZ01 image with correct sha1s + size fields.
-- [ ] **Round-trip test:** unpack→repack the stock 5.0.3 and assert byte-for-byte identity. Non-negotiable.
-- [ ] Also support the old FIT format (3.4.0) via mkimage/dumpimage for fallback.
+## Phase 1 — The AZ01 toolchain ✅ DONE (zero risk)
+- [x] `tools/az01.py` — unpack an AZ01 image into its partitions (header, splash, recoverysplash, rootfs).
+- [x] Repack partitions → AZ01 image with correct sha1s + size fields.
+- [x] **Round-trip test:** unpack→repack stock 5.0.3 → byte-for-byte identical (sha256 match). Confirmed.
+- [x] Hermetic test suite (`tests/test_az01.py`, 7 tests, ~0.3s) + real-image smoke.
+- [ ] Also support the old FIT format (3.4.0) via mkimage/dumpimage for fallback (deferred; not needed for 5.0.3 path).
 
 ## Phase 2 — The modded rootfs (zero risk)
 - [ ] ext2 edit pipeline (debugfs write, or a Linux container with loop-mount) — reproducible + scripted.
