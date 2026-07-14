@@ -1,0 +1,15 @@
+# Firmware images + extraction artifacts — large and/or proprietary. Provenance in firmware/MANIFEST.md.
+*.img
+*.ext
+*.bin
+*.zip
+*.squashfs
+work/
+firmware/*
+!firmware/MANIFEST.md
+
+# OS / editor
+.DS_Store
+__pycache__/
+*.pyc
+.venv/

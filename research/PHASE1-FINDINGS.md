@@ -1,0 +1,109 @@
+# Djinn — Phase 1 Recon Findings (Denon Prime Go)
+
+**Date:** 2026-07-13 / 14
+**Device:** Original Denon Prime Go (NOT Prime Go+). Board rev is one of `jp07` / `jp08` / `jp11`
+(latest firmware lists all three as compatible) — **exact rev TBD, confirmed at root time** via
+`cat /proc/device-tree/compatible` or the U-Boot boot log. (The 2021 2.0.2 image self-described as
+"JP11 upgrade image," which is why jp11 is the leading guess — but that is an inference, not verified.)
+**Method:** Static analysis of official firmware images. Hardware never touched. Zero risk.
+
+## The substrate (all confirmed on real firmware)
+
+- **SoC:** Rockchip (Radxa Rock family), ARMv7l, kernel 5.10.x-inmusic PREEMPT_RT.
+  → Rockchip = **maskrom mode + `rkdeveloptool`** low-level USB recovery. Very hard to permanently brick.
+- **rootfs:** ~500 MB **ext2**, XZ-compressed inside the update image. Readable with `debugfs` (no mount).
+- **root user:** `root:x:0:0:root:/root:/bin/sh` — a REAL shell, not /bin/false.
+- **root password:** SHA-512 crypt hash in /etc/shadow. We overwrite it (or drop our own SSH key) in the
+  repacked image — no cracking needed.
+- **Screen owner:** `engine.service` → `ExecStart=/usr/Engine/Scripts/runengine`, `Type=forking`,
+  `Restart=on-failure`, `WantedBy=multi-user.target`. The Engine app is **Qt5 rendering straight to
+  /dev/fb0** (no X, no Wayland). Physical controls reach it as **internal MIDI**. This unit is the
+  screen-takeover seam (Tower 1).
+- **Hardware shell:** `serial-getty@ttyS2.service` present → **UART console on ttyS2** via solder pads
+  (login prompt; no autologin drop-in). Recovery lifeline.
+- **On-device update cache:** `/media/az01-internal/az01-update.img` (+ /etc, /var overlays redirect
+  writes there) — a possible on-device modding vector.
+
+## Firmware format across versions (verified)
+
+- **2.x / 3.x (through 3.4.0): old U-Boot FIT** (magic `d00d feed`), sha1 hashes, **NO signature**.
+  Moddable via `dumpimage`/`mkimage` (proven by ghuntley/icedream on Prime 4). 3.4.0 = last FIT release.
+- **5.0.x (Engine OS 5): new `AZ01` container** (magic `AZ01`). Fully decoded — **STILL sha1-only, NO
+  signing** (no rsa/cert/sha256 anywhere in the header). The rewrap is packaging, not security.
+
+### AZ01 container layout (decoded 2026-07-14)
+
+```
+Header:
+  "AZ01"                     magic (4B)
+  01 00 00 00                version
+  a0 00 00 00                offset to first partition entry (0xA0)
+  TLV: len(4) + "SNAPSHOT-<build>"
+  03 00 00 00                (compatible count = 3)
+  3× [ len(4)=0x0c + "inmusic,jpNN" ]     # jp07, jp08, jp11  (jp11 = original Prime Go)
+  TLV: len(4)=0x20 + "Planck AZ01 Player upgrade Image"       # "Planck" = internal project name
+
+Partition entry (repeats):  PARTP -> PARTX -> PARTL   (first / next / last)
+  tag (8B: "PARTx" + pad)
+  size (8B)                  # bytes of this partition's payload / offset to next
+  TLV: name       (splash / recoverysplash / rootfs)
+  TLV: compression (none / none / xz)
+  01 00 00 00               # hash count = 1
+  TLV: "sha1"
+  14 00 00 00 + 20-byte sha1 hash
+  <payload>
+```
+
+- splash + recoverysplash each occupy a fixed **4 MB slot** (pad byte pattern `0a0a0aff`); that accounts
+  for the ~8 MB before the rootfs XZ, which starts at file offset **0x7D0194**.
+- `PARTL` size field == the rootfs XZ stream size (174,015,672 for 5.0.3) — verified.
+
+### Repack recipe (AZ01)
+
+1. Carve rootfs XZ (offset 0x7D0194) → `unxz` → ext2.
+2. Modify ext2 (inject SSH authorized_keys, enable sshd at boot, set root password, add our binaries).
+3. `xz` recompress the ext2.
+4. Recompute the `PARTL` sha1 over the new XZ; write it into the sha1 field.
+5. Fix the `PARTL` size field (and any downstream offsets) to the new payload length.
+6. Concatenate: header + splash + recoverysplash + updated PARTL entry + new payload → new AZ01 .img.
+
+A small custom Python packer/unpacker. Validate by round-tripping the **stock** image byte-for-byte
+before adding any change. **Target = modded 5.0.3 (latest) — no downgrade needed.**
+
+## Firmware sources (CDN)
+
+- Latest original (5.0.3):
+  `https://public.inmusiccdn.com/Engine/5.0.3/RELEASE/9f45b416663af8a4/PRIMEGO-5.0.3-Update.img`
+- Last FIT-format (3.4.0, fallback):
+  `https://imb-cicd-public.s3.amazonaws.com/Engine/3.4.0/Release/5fabc561fbec2611/PRIMEGO-3.4.0-Update.img`
+- 2.0.2 reference (FIT / codename "JP11"):
+  `https://cdn.inmusicbrands.com/engine/m6dy5/EOS%20USB%20IMG/PRIMEGO-2.0.2-Update.zip`
+- Prime Go PLUS images are a SEPARATE file (`PRIMEGOPLUS-*`) — do not use.
+
+## Local tooling (installed)
+
+`u-boot-tools` (mkimage/dumpimage — FIT), `dtc`, `binwalk`, `e2fsprogs` (debugfs), `xz`, `fastboot`,
+`rkdeveloptool` 1.32 (Rockchip maskrom recovery).
+
+## Key external references
+
+- deathcamel58.github.io/denon-reverse-engineering — Prime-Go-focused RE bible
+- github.com/ghuntley/denon-prime4 + github.com/icedream/denon-prime4 — FIT repack workflow
+- github.com/RedHate/Unbricking-inMusic-Products — fastboot unbrick
+- chrisle/StageLinq, icedream/go-stagelinq — StagelinQ network telemetry (read-only; complements MIDI)
+
+## Reproduce the recon
+
+```bash
+# unpack an AZ01 (5.x) image
+binwalk PRIMEGO-5.0.3.img                       # finds the rootfs XZ offset
+head -c 8192404 PRIMEGO-5.0.3.img > az01_header.bin
+strings -n4 az01_header.bin | head             # AZ01, SNAPSHOT, jp07/08/11, PART* table
+# unpack a FIT (2.x/3.x) image
+mkimage -l PRIMEGO-3.4.0.img                    # lists splash/recoverysplash/rootfs + sha1
+dumpimage -T flat_dt -p 2 -o rootfs.bin PRIMEGO-3.4.0.img
+unxz -c rootfs.bin > rootfs.ext
+DBG=/opt/homebrew/opt/e2fsprogs/sbin/debugfs
+"$DBG" -R "cat /etc/shadow" rootfs.ext
+"$DBG" -R "cat /etc/systemd/system/engine.service" rootfs.ext
+```
