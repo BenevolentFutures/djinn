@@ -217,7 +217,7 @@
       <svg width="150" height="150" viewBox="0 0 150 150">
         <circle cx="75" cy="75" r="64" fill="none" stroke="#161a1e" stroke-width="12"/>
         <circle cx="75" cy="75" r="64" fill="none" stroke="url(#g)" stroke-width="12"
-                stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="177"/>
+                stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="134"/>
         <circle cx="75" cy="75" r="49" fill="none" stroke="#20262c" stroke-width="1"/>
         <defs>
           <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -226,18 +226,18 @@
         </defs>
       </svg>
       <div class="hub">
-        <div class="pct">56%</div>
-        <div class="lbl">Phase 3</div>
-        <div class="sub">3 / 6 DECKS LOADED</div>
+        <div class="pct">67%</div>
+        <div class="lbl">Phase 4 · gated</div>
+        <div class="sub">4 / 6 DECKS LOADED</div>
       </div>
     </div>
   </header>
 
   <!-- WAVEFORM TIMELINE -->
-  <div class="section-h"><h2>Mission Timeline</h2><span class="rule"></span><span class="tag">playhead ▸ P3</span></div>
+  <div class="section-h"><h2>Mission Timeline</h2><span class="rule"></span><span class="tag">playhead ▸ P4 · gated</span></div>
   <div class="wave">
     <div class="wave-lanes" id="lanes"></div>
-    <div class="playhead" style="left:calc(16px + (100% - 32px)*0.585)"></div>
+    <div class="playhead" style="left:calc(16px + (100% - 32px)*0.75)"></div>
     <div class="wave-axis">
       <span><b>P0</b>Recon</span>
       <span><b>P1</b>Toolchain</span>
@@ -289,15 +289,16 @@
       </ul>
     </div>
 
-    <div class="pad active">
-      <div class="pad-top"><span class="pad-n">PAD 3</span><span class="pill active">● Live</span></div>
+    <div class="pad">
+      <div class="pad-top"><span class="pad-n">PAD 3</span><span class="pill">✔ Done</span></div>
       <h3>Recovery Kit</h3>
-      <p class="desc">The mandatory safety net before any flash. In progress (Fable agent).</p>
+      <p class="desc">The mandatory safety net before any flash. Complete (2026-07-14).</p>
       <ul class="checks">
-        <li><span class="bx a">▸</span>Stage stock <span class="mono">5.0.3.img</span> as known-good restore</li>
-        <li><span class="bx a">▸</span>Rehearse <span class="mono">rkdeveloptool</span> maskrom path</li>
-        <li><span class="bx a">▸</span>Document RK3288 Prime Go maskrom entry</li>
-        <li><span class="bx a">▸</span>Write <span class="mono">RUNBOOK.md</span> (steps · failures · rollback)</li>
+        <li><span class="bx y">✔</span>Stock <span class="mono">5.0.3.img</span> staged + sha re-verified; official-updater rollback documented</li>
+        <li><span class="bx y">✔</span><span class="mono">rkdeveloptool</span> 1.32 + <span class="mono">fastboot</span> verified; inMusic fastboot unbrick documented</li>
+        <li><span class="bx y">✔</span>Prime Go update-mode combo resolved (<span class="mono">‹Load+Load›+power</span>)</li>
+        <li><span class="bx y">✔</span><span class="mono">RUNBOOK.md</span> written (steps · failures · rollback · ledger)</li>
+        <li><span class="bx a">◐</span>Maskrom pad + Denon RK3288 loader — <b style="color:var(--amber)">not armed; not needed for rootfs-only flash</b></li>
       </ul>
     </div>
 
@@ -368,12 +369,12 @@
         <div class="meter"><i class="lo"></i></div><div class="lv lo">LOW</div>
       </div>
       <div class="vu-row">
-        <div class="name">Persistence unproven<small>reapply firing is boot-gated to P4</small></div>
+        <div class="name">Post-update self-heal<small>likely won't fire (no initrd/reload); re-flash to recover</small></div>
         <div class="meter"><i class="md"></i></div><div class="lv md">MED</div>
       </div>
       <div class="vu-row">
-        <div class="name">Maskrom entry unknown<small>RK3288 Prime Go button combo — P3 research</small></div>
-        <div class="meter"><i class="md"></i></div><div class="lv md">MED</div>
+        <div class="name">Maskrom not armed<small>needs Denon RK3288 loader + pad; not needed for rootfs-only flash</small></div>
+        <div class="meter"><i class="lo"></i></div><div class="lv lo">LOW</div>
       </div>
       <div class="vu-row">
         <div class="name">v3 signing window<small>denon-1.pub staged; a signed release could lock the door</small></div>
@@ -412,7 +413,7 @@
 
   <footer>
     <span>DJINN · MISSION CONSOLE</span>
-    <span>LAST SYNC · 2026-07-14 · POST-PHASE-2 · P3 IN FLIGHT</span>
+    <span>LAST SYNC · 2026-07-14 · POST-PHASE-3 · P4 GATED (flash)</span>
     <span>NO HARDWARE TOUCHED</span>
   </footer>
 

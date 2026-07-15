@@ -36,10 +36,19 @@ phase below should be agent-drivable and self-validating. The only human-gated s
       recovery = re-flash the modded image** (see `RUNBOOK.md`). Boot-gated to Phase 4 to confirm/refute.
 - [x] Fold Phase 1 recon corrections back into `PHASE1-FINDINGS.md`.
 
-## Phase 3 — The recovery kit (zero risk, MANDATORY before any flash)
-- [ ] Stage stock `PRIMEGO-5.0.3.img` as the known-good restore.
-- [ ] Rehearse/verify the `rkdeveloptool` maskrom path + inMusic fastboot unbrick; document pin/button entry.
-- [ ] Written `RUNBOOK.md`: flash steps, expected screens, failure signatures, exact rollback.
+## Phase 3 — The recovery kit (zero risk, MANDATORY before any flash) ✅ DONE (2026-07-14)
+- [x] Stage stock `PRIMEGO-5.0.3.img` as the known-good restore — sha256 re-verified
+      (`c1e58d66…a5a1`), digests OK; the AZ01 restore + official-updater rollback path documented.
+- [x] Verify recovery tooling: `rkdeveloptool` **ver 1.32** ✅ runs (device-absent = "not found any
+      devices!"); `fastboot` **36.0.0** ✅ present. inMusic fastboot unbrick sequence
+      (`oem inmusic-unlock-magic-…` → `flash rootfs`) documented. Prime Go **firmware-update-mode combo
+      resolved**: *hold `‹ Load` + `Load ›`, then power*.
+  - [ ] ⚠️ **Boot-gated / not-armed:** maskrom needs the **proprietary Denon RK3288 loader** (not in hand)
+        and the Prime Go's **maskrom pad location** (undocumented) — flagged in `RUNBOOK.md` §4b. Not a
+        blocker for the rootfs-only flash (AZ01 has no bootloader partition → can't brick U-Boot).
+- [x] Written `RUNBOOK.md`: flash steps, expected screens, failure-signature table, exact rollback per
+      mode (official re-flash → fastboot → maskrom), UART lifeline, and the verified-offline vs. boot-gated
+      ledger.
 
 ## Phase 4 — First flash 🔒 HUMAN-GATED
 - [ ] Operator confirms deck is on stock 5.0.3 (update via official path first if below).
