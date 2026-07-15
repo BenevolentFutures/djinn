@@ -7,14 +7,34 @@
 "JP11 upgrade image," which is why jp11 is the leading guess — but that is an inference, not verified.)
 **Method:** Static analysis of official firmware images. Hardware never touched. Zero risk.
 
+> **⚠ Phase 2 audit corrections (2026-07-14, Fable independent audit — verified against the real 515 MB
+> rootfs):** several facts below were drifted or wrong and are corrected in place:
+> - **Kernel is `6.6.119-az01-rt67`** (PREEMPT_RT), *not* 5.10.x — the 5.10 figure was read from an older image.
+> - **SoC is specifically Rockchip `RK3288`** (confirmed from the DTB names) → validates the
+>   `rkdeveloptool`/maskrom recovery path.
+> - **root is `root:*` — locked, no password** (not a SHA-512 hash). The UART console cannot log in on stock;
+>   Phase 2 *sets* a password to restore the ttyS2 serial lifeline.
+> - **OpenSSH `sshd` already ships** in the rootfs but is **disabled** (no `multi-user.target.wants` symlink;
+>   only `engine.service` et al. enabled). No dropbear. Phase 2 **enables** it, doesn't install it.
+> - **"Unsigned" is a property of the v2 image path, not the platform:** the on-device updater *does* carry
+>   full RSA/OpenSSL verify machinery (`EVP_DigestVerify`, `az01_verify_signature`) and a live `denon-1.pub`,
+>   but that code is wired only to the **v3** signed format. 5.0.3 is **v2 → hash-only**, so no signature path
+>   is reachable. A future v3-signed release could close the door (strategic, not immediate).
+> - `/etc` and `/var` are **overlayfs** with the upper layer on the separate **`/data` partition**; a per-boot
+>   `systemd-tmpfiles` wipe strips `shadow`/`passwd`/`group`/`gshadow` and the `ssh/` dir from the overlay
+>   (the `systemd/` subtree survives). See the checkpoint for how Phase 2 persistence is designed around this.
+
 ## The substrate (all confirmed on real firmware)
 
-- **SoC:** Rockchip (Radxa Rock family), ARMv7l, kernel 5.10.x-inmusic PREEMPT_RT.
+- **SoC:** Rockchip **RK3288** (ARMv7l), kernel **`6.6.119-az01-rt67`** PREEMPT_RT.
   → Rockchip = **maskrom mode + `rkdeveloptool`** low-level USB recovery. Very hard to permanently brick.
 - **rootfs:** ~500 MB **ext2**, XZ-compressed inside the update image. Readable with `debugfs` (no mount).
 - **root user:** `root:x:0:0:root:/root:/bin/sh` — a REAL shell, not /bin/false.
-- **root password:** SHA-512 crypt hash in /etc/shadow. We overwrite it (or drop our own SSH key) in the
-  repacked image — no cracking needed.
+- **root password:** `root:*` — **locked, no password** on stock. Phase 2 sets a SHA-512 hash in /etc/shadow
+  (UART lifeline) and drops our SSH key in the repacked image — no cracking needed.
+- **SSH:** OpenSSH `sshd` ships **installed-but-disabled**; stock `/root/.ssh/authorized_keys` is inMusic's
+  **cert-authority CA** line; drop-in `10-az0x.conf` sets `PermitRootLogin prohibit-password` +
+  `PasswordAuthentication no` (our injected **key** works; password-over-SSH does not).
 - **Screen owner:** `engine.service` → `ExecStart=/usr/Engine/Scripts/runengine`, `Type=forking`,
   `Restart=on-failure`, `WantedBy=multi-user.target`. The Engine app is **Qt5 rendering straight to
   /dev/fb0** (no X, no Wayland). Physical controls reach it as **internal MIDI**. This unit is the
@@ -28,8 +48,10 @@
 
 - **2.x / 3.x (through 3.4.0): old U-Boot FIT** (magic `d00d feed`), sha1 hashes, **NO signature**.
   Moddable via `dumpimage`/`mkimage` (proven by ghuntley/icedream on Prime 4). 3.4.0 = last FIT release.
-- **5.0.x (Engine OS 5): new `AZ01` container** (magic `AZ01`). Fully decoded — **STILL sha1-only, NO
-  signing** (no rsa/cert/sha256 anywhere in the header). The rewrap is packaging, not security.
+- **5.0.x (Engine OS 5): new `AZ01` container** (magic `AZ01`). Fully decoded — the **5.0.3 image is v2,
+  sha1-only, unsigned** (no signature bytes in *this image*). Note: the updater binary *does* contain RSA
+  verify machinery + `denon-1.pub`, but it is reachable only for the **v3** signed format; the v2 path we
+  ride has a null signature iterator. The rewrap is packaging, not security — **for v2**.
 
 ### AZ01 container layout (decoded 2026-07-14)
 

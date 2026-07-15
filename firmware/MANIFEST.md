@@ -8,6 +8,20 @@ Stock images are **not committed** (large, proprietary). Re-fetch from the URLs 
 | `PRIMEGO-3.4.0.img` | 3.4.0 (last FIT) | U-Boot FIT, **unsigned** | `a14c6a80f5bd1c9c653bbca9f7f0a08266f7042f89b4b0aed531e6ecf7417813` | https://imb-cicd-public.s3.amazonaws.com/Engine/3.4.0/Release/5fabc561fbec2611/PRIMEGO-3.4.0-Update.img |
 | `PRIMEGO-2.0.2-Update.img` | 2.0.2 (ref, "JP11") | U-Boot FIT | *(re-fetch)* | https://cdn.inmusicbrands.com/engine/m6dy5/EOS%20USB%20IMG/PRIMEGO-2.0.2-Update.zip |
 
+## Built artifacts (Djinn, not committed)
+
+| File | Version | Format | sha256 | Provenance |
+|------|---------|--------|--------|------------|
+| `PRIMEGO-5.0.3-djinn.img` | 5.0.3 (modded) | AZ01 v2, unsigned | `b482cc1ff0da14f0d40211430da18c02677c01a6a3d12810ace83f26948165f6` | Modded from `PRIMEGO-5.0.3.img` by **Djinn Phase 2** (2026-07-14): enables sshd, injects the Djinn ed25519 key, sets a root password, installs the `/data` persistence kit. |
+
+The modded image is **regenerable** in one command:
+`python3 tools/build_djinn_image.py --root-hash-file <hash>` (carve → `debugfs` edits → `e2fsck` → `xz` →
+`az01.py pack` → round-trip verify). Injected file sources live in `payload/`; the SSH key + root hash are
+supplied at build time. The sha256 above is **build-specific** — `xz` output is not bit-reproducible across
+machines/versions, so the recovery anchor is the sha256 of the exact image you flash (the builder prints it).
+Credentials (root password, key paths) live in `firmware/DJINN-CREDENTIALS.md` (**gitignored, never
+committed**). Independently verify a built image with `python3 tools/validate_djinn_image.py`.
+
 **Do not use `PRIMEGOPLUS-*` images** — those target the Prime Go+ (different SoC, signed firmware).
 
 Target for the modded build: **`PRIMEGO-5.0.3.img`** (latest, unsigned → modded `PRIMEGO-5.0.3-djinn.img`).

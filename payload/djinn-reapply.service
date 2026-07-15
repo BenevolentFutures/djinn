@@ -1,0 +1,21 @@
+[Unit]
+Description=Djinn access re-apply (idempotent; seeds /data + restores root/SSH)
+DefaultDependencies=no
+# Run after the writable overlays are mounted (etc.mount/var.mount pull in
+# overlayfs-setup.service, which performs the boot-wipe of shadow/passwd/ssh),
+# and after /data is available. Re-apply BEFORE sshd starts.
+RequiresMountsFor=/data /etc /var
+After=etc.mount var.mount data.mount local-fs.target
+Before=sshd.service
+Wants=sshd.service
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Baked copy on our image; the /data copy is used after an official update.
+ExecStart=/opt/djinn/reapply.sh
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target

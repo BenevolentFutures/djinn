@@ -1,0 +1,20 @@
+Djinn payload directory
+========================
+
+This deck's rootfs was modified by Djinn (Phase 2) to grant persistent,
+documented root/SSH ownership of an original Denon Prime Go running Engine OS
+5.0.3 (AZ01 unsigned firmware). Nothing here is inMusic's.
+
+Contents (baked into the modded rootfs):
+  reapply.sh        idempotent boot hook — seeds /data and re-applies access
+  authorized_keys   Djinn ed25519 public key (+ inMusic's stock CA line)
+  root.hash         SHA-512 crypt hash of the root password (UART lifeline)
+  README            this file
+
+The reapply hook is enabled via /etc/systemd/system/djinn-reapply.service and,
+on first boot, installs a persistent copy of itself under /data/system/djinn/
+plus an enablement unit in the /etc overlay's systemd/ subtree, so root/SSH
+access survives an official Engine OS update (which replaces the rootfs but
+leaves the /data partition intact).
+
+Recovery kit: firmware/DJINN-CREDENTIALS.md (off-device, never committed).

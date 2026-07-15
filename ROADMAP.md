@@ -16,11 +16,18 @@ phase below should be agent-drivable and self-validating. The only human-gated s
 - [x] Hermetic test suite (`tests/test_az01.py`, 7 tests, ~0.3s) + real-image smoke.
 - [ ] Also support the old FIT format (3.4.0) via mkimage/dumpimage for fallback (deferred; not needed for 5.0.3 path).
 
-## Phase 2 — The modded rootfs (zero risk)
-- [ ] ext2 edit pipeline (debugfs write, or a Linux container with loop-mount) — reproducible + scripted.
-- [ ] Inject operator SSH `authorized_keys`; enable sshd (or dropbear) as a boot service.
-- [ ] Set a known root credential; add a minimal `djinn` payload dir for our binaries/scripts.
-- [ ] Produce `firmware/PRIMEGO-5.0.3-djinn.img`; re-verify it unpacks cleanly and hashes check.
+## Phase 2 — The modded rootfs (zero risk) ✅ DONE (2026-07-14, offline portion)
+- [x] ext2 edit pipeline via **`debugfs` write-mode** (native macOS) — reproducible + scripted; `e2fsck` clean.
+- [x] Inject the **Djinn ed25519 key** (`~/.gregorovich/djinn/id_djinn`) into `/root/.ssh/authorized_keys`
+      (stock CA line kept); **enable sshd** via a `multi-user.target.wants` symlink (OpenSSH already shipped).
+- [x] Set a known **root password** (SHA-512 in `/etc/shadow`, UART lifeline); add `/opt/djinn/` payload dir.
+- [x] **Persistence:** baked `djinn-reapply.service` + `/data` runtime kit (`/data/system/djinn/` + overlay
+      `systemd/` unit) that re-applies access after an official update — sandbox-validated across boot/update.
+- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `b482cc1f…8165f6`); digests OK; **round-trip proven**
+      (re-carve from the modded image → every change survives). One-command build: `tools/build_djinn_image.py`;
+      independent check: `tools/validate_djinn_image.py`.
+- [ ] 🔒 **Boot-gated** (needs Phase 4 flash): confirm the `/data` reapply actually fires on a real update.
+- [x] Fold Phase 1 recon corrections back into `PHASE1-FINDINGS.md`.
 
 ## Phase 3 — The recovery kit (zero risk, MANDATORY before any flash)
 - [ ] Stage stock `PRIMEGO-5.0.3.img` as the known-good restore.
@@ -41,5 +48,8 @@ phase below should be agent-drivable and self-validating. The only human-gated s
 ---
 ### Open decisions
 - Screen strategy: fully replace Engine, or coexist as an alt "Djinn mode"?
-- Persistence: bake changes into firmware (survives updates? no — stock update overwrites) vs an overlay
-  in `/media/az01-internal/` that re-applies. Decide before Phase 2 finalizes.
+- ~~Persistence~~ **DECIDED (2026-07-14):** bake into the image **AND** re-apply from `/data` via
+  `djinn-reapply.service`. The baked layer works on first flash; the `/data` kit (which the AZ01 update never
+  touches) re-applies our access after an official update, surviving the per-boot overlay wipe by living in
+  the overlay's non-wiped `systemd/` subtree. (`az01-script-runner` was evaluated as a hook and rejected — it
+  is a UDP `127.0.0.1:8080` → `system()` listener, not a directory scanner.)

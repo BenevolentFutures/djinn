@@ -8,6 +8,9 @@ work/
 firmware/*
 !firmware/MANIFEST.md
 
+# c11 surface logs (local telemetry, not project state)
+log/
+
 # OS / editor
 .DS_Store
 __pycache__/

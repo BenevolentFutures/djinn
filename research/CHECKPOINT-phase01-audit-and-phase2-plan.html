@@ -1,0 +1,305 @@
+<title>Djinn — Phase 0/1 Audit &amp; Phase 2 Plan</title>
+<style>
+  :root{
+    --bg:#faf9f7; --panel:#ffffff; --ink:#1c1a17; --muted:#6b6560; --line:#e6e1da;
+    --accent:#7c5cff; --green:#1f8a5b; --amber:#b4740a; --red:#c0392b; --blue:#2563a8;
+    --code-bg:#f4f1ec; --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#15130f; --panel:#1e1b16; --ink:#ece7df; --muted:#a49c90; --line:#332e26;
+      --accent:#a48bff; --green:#4cc38a; --amber:#e0a33a; --red:#f0776a; --blue:#6fa8dc;
+      --code-bg:#26221b; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:960px;margin:0 auto;padding:48px 24px 96px}
+  header.masthead{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:36px}
+  .kicker{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1{font-size:34px;line-height:1.15;margin:.35em 0 .15em;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:15px}
+  .meta{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12.5px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--panel)}
+  h2{font-size:22px;margin:44px 0 6px;letter-spacing:-.01em}
+  h2 .n{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:.5em;font-weight:700}
+  h3{font-size:16.5px;margin:26px 0 6px}
+  p{margin:.5em 0}
+  .lead{font-size:17.5px;color:var(--ink)}
+  a{color:var(--blue)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:var(--shadow);margin:18px 0}
+  .verdict{display:flex;gap:18px;align-items:flex-start;border-left:5px solid var(--green)}
+  .verdict .badge{font-weight:800;color:var(--green);font-size:19px;white-space:nowrap;padding-top:1px}
+  code,kbd{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--code-bg);padding:1.5px 6px;border-radius:5px}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.5;margin:12px 0}
+  pre code{background:none;padding:0}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  td.k{white-space:nowrap;font-weight:600}
+  ul,ol{margin:.5em 0;padding-left:1.3em}
+  li{margin:.3em 0}
+  .tag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:6px;letter-spacing:.03em}
+  .t-conf{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+  .t-assum{color:var(--amber);background:color-mix(in srgb,var(--amber) 15%,transparent)}
+  .t-risk{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+  .callout{border-left:4px solid var(--amber);background:color-mix(in srgb,var(--amber) 7%,transparent);
+    border-radius:0 10px 10px 0;padding:14px 18px;margin:16px 0}
+  .callout.risk{border-color:var(--red);background:color-mix(in srgb,var(--red) 6%,transparent)}
+  .callout.good{border-color:var(--green);background:color-mix(in srgb,var(--green) 7%,transparent)}
+  .callout .lbl{font-weight:700;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+  .callout.risk .lbl{color:var(--red)} .callout.good .lbl{color:var(--green)} .callout .lbl{color:var(--amber)}
+  .decision{display:flex;gap:14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+  .decision:last-child{border-bottom:none}
+  .decision .q{flex:1;color:var(--muted);font-size:14.5px}
+  .decision .a{flex:1;font-weight:600}
+  .footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+  .muted{color:var(--muted)}
+  .small{font-size:13.5px}
+</style>
+
+<div class="wrap">
+<header class="masthead">
+  <div class="kicker">Djinn · Checkpoint Record</div>
+  <h1>Phase 0/1 Audit &amp; Phase 2 Plan</h1>
+  <div class="sub">Independent adversarial audit of the recon + AZ01 toolchain, and the agreed plan for the modded rootfs. Denon Prime Go (original), Engine OS 5.0.3.</div>
+  <div class="meta">
+    <span class="chip">2026-07-14</span>
+    <span class="chip">Auditor: Fable (independent)</span>
+    <span class="chip">Builder: Opus</span>
+    <span class="chip">Zero hardware touched</span>
+  </div>
+</header>
+
+<div class="panel verdict">
+  <div class="badge">✔ GREEN</div>
+  <div>
+    <p class="lead" style="margin-top:0">Phase 2 is safe to build on.</p>
+    <p>Every load-bearing Phase 1 claim was re-verified from first principles — not re-read. The AZ01 packer is byte-exact; the 5.0.3 image is genuinely unsigned; and, critically, I traced <em>why</em> a repacked image is accepted by disassembling the on-device updater rather than assuming it. The "unsigned&nbsp;→&nbsp;installs" conclusion is now <strong>confirmed at the updater level</strong>, with one forward-looking strategic risk and several corrections to the recon doc noted below.</p>
+  </div>
+</div>
+
+<h2><span class="n">1</span>What was verified, and how</h2>
+<p class="small muted">Independent methods only: re-ran the suite, re-derived the container from raw bytes, extracted the real 515&nbsp;MB rootfs with <code>debugfs</code>, and disassembled <code>libaz01-prog.so</code> with objdump.</p>
+
+<table>
+  <thead><tr><th>Claim</th><th>Status</th><th>Evidence I produced</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="k">AZ01 packer is correct</td>
+      <td><span class="tag t-conf">CONFIRMED</span></td>
+      <td>Suite 7/7 (~0.3&nbsp;s). CLI <code>verify</code> round-trips the real 182&nbsp;MB image <strong>byte-identical</strong>. Carved rootfs XZ SHA-1 matches the stored <code>PARTL</code> digest exactly.</td>
+    </tr>
+    <tr>
+      <td class="k">No hidden global field breaks a resize</td>
+      <td><span class="tag t-conf">CONFIRMED</span></td>
+      <td>Dumped the raw header (0x00–0xA0) and 20-byte EOF trailer: <strong>no total-size, offset, or whole-image checksum</strong> anywhere — only per-partition size + SHA-1, which the packer rewrites. Partitions tile the file exactly; rootfs payload ends in <code>59&nbsp;5a</code> (XZ footer) at <code>trailer_off</code>.</td>
+    </tr>
+    <tr>
+      <td class="k">Payload alignment is safe</td>
+      <td><span class="tag t-conf">CONFIRMED</span></td>
+      <td>No inter-partition padding exists; the trailer butts against the payload. XZ streams are always 4-byte multiples, so a recompressed rootfs stays aligned — the "unaligned payload" failure mode can't occur on the rootfs path.</td>
+    </tr>
+    <tr>
+      <td class="k">5.0.3 firmware is unsigned</td>
+      <td><span class="tag t-conf">CONFIRMED</span></td>
+      <td>Image carries SHA-1 hashes and <strong>zero signatures</strong>. Signatures are a <em>v3-format</em> feature: <code>az01_image_v2_ops.for_each_signature</code> is a <strong>NULL pointer</strong>; <code>az01_open_image</code> selects v3 only when <code>version==3</code>. The 5.0.3 header is <strong>version 1 → v2 → hash-only, no signature code path reachable</strong>.</td>
+    </tr>
+    <tr>
+      <td class="k">A repacked image will install</td>
+      <td><span class="tag t-conf">CONFIRMED (path)</span></td>
+      <td>The official unsigned 5.0.3 installs via this exact <code>az01_apply_image</code>. Our repack is structurally identical (v2, correct SHA-1s, no signature) → the identical, signature-free path accepts it. The updater has no external manifest of "the one true rootfs hash," so it cannot distinguish modded from stock.</td>
+    </tr>
+    <tr>
+      <td class="k">Boot chain is unsigned</td>
+      <td><span class="tag t-conf">CONFIRMED</span></td>
+      <td><code>boot.scr</code> uses <code>bootz</code> (raw kernel, no FIT signature); root mounts plain <strong>ext2 <code>ro</code>, no dm-verity/AVB</strong>. SoC confirmed <strong>RK3288</strong> from DTB names → validates the rkdeveloptool/maskrom recovery path.</td>
+    </tr>
+    <tr>
+      <td class="k">Recovery is robust</td>
+      <td><span class="tag t-conf">CONFIRMED</span></td>
+      <td><code>libaz01-prog</code> contains a direct <strong>rockusb/maskrom block-write path</strong> (<code>rockusb_write_block</code>, <code>az01_commit_bootloader</code>) that bypasses the on-device verifier entirely — our recovery lifeline <em>and</em> an alternate flash route.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout good">
+  <div class="lbl">The signature scare, resolved</div>
+  The updater <em>does</em> ship OpenSSL verify machinery (<code>EVP_DigestVerify</code>, <code>az01_verify_signature</code>), a live <code>denon-1.pub</code> (RSA-2048), and a <code>"no valid signature found"</code> string. That looked disqualifying. Disassembly settled it: that machinery is wired only into the <strong>v3</strong> image format. 5.0.3 is v2, where the signature iterator is a null pointer and never runs. The door is open — and I can now point to the exact bytes that hold it open.
+</div>
+
+<h2><span class="n">2</span>Residual risk (named honestly)</h2>
+<div class="callout risk">
+  <div class="lbl">Strategic, not immediate — inMusic has signing staged</div>
+  <p style="margin-top:4px">The signing infrastructure is already on the device: the <strong>v3 signed format</strong> exists in the updater and <strong><code>denon-1.pub</code> is present right now</strong>. A future Engine OS release could ship <strong>v3-signed</strong> and lock this door. Nothing today stops us; the risk is that <em>waiting</em> costs us the opening.</p>
+  <p style="margin-bottom:0"><strong>Implication:</strong> 5.0.3 is capturable now. Treat "own it before a signed release lands" as time-sensitive. Pinning to modded 5.0.3 (already the plan) sidesteps this — a future signed image is only a threat if we choose to accept it.</p>
+</div>
+<p class="small">The only check static analysis can't 100% close is the SPL/U-Boot env, which the AZ01 update never touches. But the shipped <code>boot.scr</code> using <code>bootz</code> on a raw zImage means the <em>production</em> boot path is unsigned by construction — this is effectively closed, and it will be positively confirmed at the first flash when SSH root comes up.</p>
+
+<h2><span class="n">3</span>Corrections the recon doc needs</h2>
+<p class="small muted">Not defects in the tooling — drift in the written findings that would mislead a future agent. Worth folding back into <code>PHASE1-FINDINGS.md</code>.</p>
+<table>
+  <thead><tr><th>Doc says</th><th>Actually</th><th>Why it matters</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Kernel 5.10.x</td><td><code>6.6.119-az01-rt67</code></td><td>Cosmetic, but the doc is simply wrong; likely read from an older image.</td></tr>
+    <tr><td class="k">root has a SHA-512 password hash</td><td><code>root:*</code> — <strong>locked, no password</strong></td><td><strong>Load-bearing:</strong> the UART console cannot log in today. We must <em>set</em> a password for the serial lifeline to function.</td></tr>
+    <tr><td class="k">"no rsa/cert/sha256 anywhere"</td><td>True for the 5.0.3 <em>image</em>; false for the <em>updater</em></td><td>The updater has full RSA/verify machinery + a live vendor key. "Unsigned" is a property of the v2 path we ride, not of the platform.</td></tr>
+    <tr><td class="k">we'll add sshd/dropbear</td><td>OpenSSH <code>sshd</code> already ships</td><td>Simplifies Phase 2: <strong>enable</strong>, don't install. No dropbear present.</td></tr>
+    <tr><td class="k">(unmentioned)</td><td>sshd is installed-but-<strong>disabled</strong>; stock <code>authorized_keys</code> is a <strong>cert-authority CA</strong>; drop-in sets <code>PermitRootLogin&nbsp;prohibit-password</code> + <code>PasswordAuthentication&nbsp;no</code></td><td>Our injected <em>key</em> works; password-over-SSH won't. The CA line is inMusic's remote-support root — useless to us, harmless to leave.</td></tr>
+  </tbody>
+</table>
+
+<h2><span class="n">4</span>Phase 2 — agreed plan</h2>
+<p>Goal: produce <code>firmware/PRIMEGO-5.0.3-djinn.img</code> — a modded rootfs that gives us persistent root/SSH, keeps a UART fallback, and survives an accidental official update. Decisions made this session:</p>
+
+<div class="panel">
+  <div class="decision"><div class="q">SSH identity to inject</div><div class="a">Fresh dedicated Djinn keypair<div class="small muted" style="font-weight:400">isolated from Atin's main identity; private key stored with the project (e.g. <code>~/.gregorovich/djinn/</code>)</div></div></div>
+  <div class="decision"><div class="q">Persistence strategy</div><div class="a">Bake into image <em>and</em> overlay re-apply<div class="small muted" style="font-weight:400">belt-and-suspenders for a gigging deck</div></div></div>
+  <div class="decision"><div class="q">ext2 edit method</div><div class="a">debugfs write-mode (native macOS)<div class="small muted" style="font-weight:400">verified working this session — no container, no mount, fully agent-drivable</div></div></div>
+  <div class="decision"><div class="q">Root password</div><div class="a">Yes — set a known password<div class="small muted" style="font-weight:400">restores the ttyS2 serial-console lifeline; stored with the recovery kit</div></div></div>
+</div>
+
+<h3>4.1 &nbsp;The persistence architecture (the subtle part)</h3>
+<p>The recon doc's one-liner ("overlay in <code>/media/az01-internal</code> that re-applies") undersold a real trap. Here is the actual mechanism, verified from the units:</p>
+<ul>
+  <li><strong><code>/data</code> is a separate partition</strong> (PARTUUID <code>931ad49d-…</code>), <strong>not part of the AZ01 image</strong>. Our flash doesn't touch it; an official update doesn't either — <em>unless</em> someone runs <code>az01-update&nbsp;--erase-data</code>. It persists.</li>
+  <li><strong><code>/etc</code> and <code>/var</code> are overlayfs</strong> with the writable upper layer on <code>/data</code> (<code>upperdir=/data/system/etc/overlay</code>).</li>
+  <li><strong><code>/root</code> is <em>not</em> overlayed</strong> — it lives on the read-only rootfs. So <code>/root/.ssh/authorized_keys</code> baked into our image dies on an official update. Point sshd at a <code>/data</code> path instead.</li>
+</ul>
+<div class="callout">
+  <div class="lbl">The boot-wipe trap</div>
+  <code>overlayfs-setup.service</code> runs <code>systemd-tmpfiles</code> on <strong>every boot</strong>, which <strong>removes <code>shadow</code>, <code>passwd</code>, <code>group</code>, <code>gshadow</code> and recursively wipes the <code>ssh/</code> dir</strong> from the <code>/etc</code> overlay upper layer. A naive "write our sshd config + root password into the /data overlay" would be silently erased at the next power cycle. The <code>systemd/</code> subtree, however, is <em>not</em> wiped — so enabling services and installing our own re-apply unit there <em>does</em> persist.
+</div>
+<p>Resulting design — two layers, so first-boot works immediately and an official update self-heals:</p>
+<ol>
+  <li><strong>Baked into the flashed rootfs (lower layer)</strong> — works the instant we flash:
+    <ul class="small">
+      <li>Djinn public key at a stable <code>/data</code> path referenced by sshd (survives), plus optionally <code>/root/.ssh/authorized_keys</code> for convenience.</li>
+      <li><code>sshd_config.d/20-djinn.conf</code> — keep <code>PermitRootLogin prohibit-password</code>; set <code>AuthorizedKeysFile /data/system/djinn/authorized_keys</code>.</li>
+      <li>Enable sshd: symlink <code>multi-user.target.wants/sshd.service</code>.</li>
+      <li>Set root password hash in <code>/etc/shadow</code> (UART fallback).</li>
+      <li>Payload dir <code>/opt/djinn</code> (or under <code>/data/system/djinn</code>) for our binaries/scripts.</li>
+    </ul>
+  </li>
+  <li><strong>Persisted on <code>/data</code> + a re-apply oneshot</strong> — survives an official update:
+    <ul class="small">
+      <li>A <code>djinn-reapply.service</code> oneshot, installed in the <em>overlay's</em> <code>systemd/</code> subtree (not wiped), ordered <strong>after</strong> the overlay mounts and the tmpfiles wipe, and before sshd.</li>
+      <li>It re-materialises exactly what the wipe / a stock rootfs would strip: the ssh config drop-in, the authorized-keys pointer, and the root password — reading its payload (keys, password hash) from <code>/data/system/djinn/</code>, which persists.</li>
+      <li>Lead candidate to reuse instead of a new unit: <code>az01-script-runner.service</code> (already runs a binary at boot) — reverse-engineer what dir it scans before deciding.</li>
+    </ul>
+  </li>
+</ol>
+
+<h3>4.2 &nbsp;Build steps (all zero-risk, agent-drivable)</h3>
+<pre><code># 0. carve + decompress the stock rootfs (already validated this session)
+python3 - &lt;&lt;'PY'
+d=open("firmware/PRIMEGO-5.0.3.img","rb").read();open("work/rootfs.xz","wb").write(d[8192404:8192404+174015672])
+PY
+xz -dc work/rootfs.xz &gt; work/rootfs.ext
+
+# 1. edit ext2 in place with debugfs write-mode  (DBG=e2fsprogs debugfs)
+DBG=/opt/homebrew/opt/e2fsprogs/sbin/debugfs
+$DBG -w -R "write work/djinn.pub /data/system/djinn/authorized_keys" work/rootfs.ext
+$DBG -w -R "write work/20-djinn.conf /etc/ssh/sshd_config.d/20-djinn.conf" work/rootfs.ext
+$DBG -w -R "symlink /etc/systemd/system/multi-user.target.wants/sshd.service \
+           /lib/systemd/system/sshd.service" work/rootfs.ext
+$DBG -w -R "write work/shadow.new /etc/shadow" work/rootfs.ext        # root pw set
+# ... djinn-reapply.service + payload, verify each by reading back ...
+
+# 2. recompress + repack (az01.py handles size + sha1)
+xz -T0 -c work/rootfs.ext &gt; work/rootfs-djinn.xz
+python3 tools/az01.py pack firmware/PRIMEGO-5.0.3.img work/rootfs-djinn.xz \
+        firmware/PRIMEGO-5.0.3-djinn.img
+
+# 3. re-verify the modded image parses + all digests check
+python3 tools/az01.py info firmware/PRIMEGO-5.0.3-djinn.img</code></pre>
+
+<div class="callout">
+  <div class="lbl">Test-gap to close before Phase 4</div>
+  Per the "green tests ≠ working artifact" rule: the resize path in <code>az01.py</code> is currently exercised only on synthetic tiny images. Add one integration test that modifies the <em>real</em> rootfs, repacks, and re-verifies digests — so the modded-image path is proven, not just the identity round-trip.
+</div>
+
+<h2><span class="n">5</span>Flash-safety — what Phase 3 must prove first</h2>
+<p class="small muted">This is Atin's gigging deck. The flash gate (Phase 4) stays closed until the recovery kit below exists and is rehearsed. No UART safety net was soldered, so recovery-first is the trade.</p>
+<div class="grid">
+  <div class="panel small">
+    <strong>Recovery kit must contain</strong>
+    <ul>
+      <li>Stock <code>PRIMEGO-5.0.3.img</code> staged as the known-good restore (sha256 in <code>MANIFEST.md</code>).</li>
+      <li><code>rkdeveloptool</code> maskrom path <em>rehearsed</em> — including the documented button/pin entry to put an RK3288 Prime Go into maskrom (still unconfirmed on this exact model; confirm the entry method).</li>
+      <li>The inMusic USB-updater restore path (flash stock via the official mechanism).</li>
+      <li>A written <code>RUNBOOK.md</code>: flash steps, expected screens, failure signatures, exact rollback.</li>
+    </ul>
+  </div>
+  <div class="panel small">
+    <strong>Why bricking is unlikely</strong>
+    <ul>
+      <li>The AZ01 update never writes the SPL/U-Boot/bootloader partitions — those stay intact, so maskrom is always reachable.</li>
+      <li>RK3288 maskrom is a bootrom-level USB loader; <code>libaz01-prog</code> even ships the rockusb block-writer, independent of the on-device OS.</li>
+      <li>Worst realistic case is "boots to black / no SSH" → reflash stock, not a dead board.</li>
+    </ul>
+  </div>
+</div>
+
+<h2><span class="n">6</span>Open items carried forward</h2>
+<ul class="small">
+  <li>Board rev still one of <code>jp07/jp08/jp11</code> — DTBs for all three are present; resolve at root time via <code>/proc/device-tree/compatible</code>.</li>
+  <li>Confirm the RK3288 Prime Go maskrom entry method (button combo / pad short) — the one hardware-specific unknown in the recovery path.</li>
+  <li>Reverse-engineer <code>az01-script-runner</code> to decide reuse-vs-new for the re-apply hook.</li>
+  <li>Fold the §3 corrections back into <code>PHASE1-FINDINGS.md</code>.</li>
+</ul>
+
+<h2><span class="n">7</span>Phase 2 — BUILT (offline portion complete)</h2>
+<div class="panel verdict">
+  <div class="badge">✔ BUILT</div>
+  <div>
+    <p class="lead" style="margin-top:0"><code>firmware/PRIMEGO-5.0.3-djinn.img</code> is built and offline-verified.</p>
+    <p style="margin-bottom:0">sha256 <code>b482cc1ff0da14f0d40211430da18c02677c01a6a3d12810ace83f26948165f6</code> (build-specific — <code>xz</code> is not bit-reproducible; the builder prints the exact value).
+    Every baked change was proven to survive the full <em>modify → xz → az01 pack → re-carve → decompress →
+    debugfs read-back</em> round-trip. Built by the Opus Phase 2 agent, 2026-07-14. Zero hardware touched.</p>
+  </div>
+</div>
+
+<h3>7.1 &nbsp;What was baked into the rootfs (each verified by read-back from the modded image)</h3>
+<table>
+  <thead><tr><th>Change</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td class="k">SSH key</td><td>Fresh dedicated <strong>Djinn ed25519</strong> keypair (<code>~/.gregorovich/djinn/id_djinn</code>, <code>djinn@primego</code>) appended to <code>/root/.ssh/authorized_keys</code>; the stock inMusic CA line is preserved.</td></tr>
+    <tr><td class="k">sshd enabled</td><td>Symlink <code>/etc/systemd/system/multi-user.target.wants/sshd.service → /usr/lib/systemd/system/sshd.service</code> (matches the stock enablement convention). OpenSSH already shipped — enabled, not installed.</td></tr>
+    <tr><td class="k">Root password</td><td><code>root:*</code> (locked) → <strong>SHA-512 <code>$6$</code> hash</strong> in <code>/etc/shadow</code>, restoring the ttyS2 UART lifeline. Password + hash recorded in <code>firmware/DJINN-CREDENTIALS.md</code> (gitignored).</td></tr>
+    <tr><td class="k">Payload dir</td><td><code>/opt/djinn/</code> — <code>README</code>, <code>reapply.sh</code> (0755), <code>authorized_keys</code>, <code>root.hash</code>.</td></tr>
+    <tr><td class="k">Re-apply unit</td><td><code>/etc/systemd/system/djinn-reapply.service</code> (oneshot) + wants symlink, ordered <code>After=etc.mount var.mount data.mount</code>, <code>Before=sshd.service</code> — i.e. after the overlay boot-wipe, before sshd.</td></tr>
+    <tr><td class="k">sshd drop-in</td><td><code>/etc/ssh/sshd_config.d/20-djinn.conf</code> → <code>AuthorizedKeysFile /data/system/djinn/authorized_keys .ssh/authorized_keys</code>.</td></tr>
+  </tbody>
+</table>
+<p class="small muted">Method: <code>debugfs -w</code> (e2fsprogs) on the decompressed ext2 — no mount, no container, fully agent-driven. <code>e2fsck -fn</code> reports the modified filesystem clean.</p>
+
+<h3>7.2 &nbsp;The persistence kit — and what remains boot-gated</h3>
+<p>On the <strong>first boot of our image</strong>, <code>djinn-reapply.service</code> runs <code>/opt/djinn/reapply.sh</code>, which lays a self-contained kit onto the persistent <code>/data</code> partition and re-applies access post-wipe:</p>
+<ul class="small">
+  <li>Seeds <code>/data/system/djinn/</code> with <code>reapply.sh</code> + <code>authorized_keys</code> + <code>root.hash</code>.</li>
+  <li>Installs a copy of the re-apply unit + its <code>multi-user.target.wants</code> symlink, plus an <code>sshd.service</code> enablement symlink, into <code>/data/system/etc/overlay/systemd/system/</code> — the overlay's <code>systemd/</code> subtree, which the per-boot <code>systemd-tmpfiles</code> wipe does <strong>not</strong> touch.</li>
+  <li>Rewrites the root hash into <code>/etc/shadow</code> and the drop-in into <code>/etc/ssh/</code> <em>after</em> the wipe (so they stick), and ensures sshd is enabled + running.</li>
+</ul>
+<p class="small">After an official update reflashes a stock rootfs (baked layer gone), the overlay unit re-invokes <code>/data/system/djinn/reapply.sh</code> and restores access from <code>/data</code> alone. This logic was <strong>validated in a path-rewritten sandbox</strong> across three scenarios — first boot, idempotent re-run, and simulated post-stock-update (baked removed, shadow reset, ssh dir wiped) — with access restored from <code>/data</code> in every case.</p>
+<div class="callout risk">
+  <div class="lbl">Boot-gated (Phase 4)</div>
+  The runtime <code>/data</code> layer cannot be end-to-end validated without a real boot — systemd ordering, overlayfs copy-up semantics, and the tmpfiles wipe timing are only exercisable on the device. The script is idempotent, shellcheck-clean, and never fails the boot (every write guarded, always <code>exit 0</code>), but "the reapply actually fires after a real update" stays <strong>unproven until Phase 4</strong>.
+</div>
+<div class="callout">
+  <div class="lbl">az01-script-runner — evaluated, rejected as a hook</div>
+  Disassembled (<code>/usr/bin/az01-script-runner</code>, 5.5 KB ARM ELF): it is <strong>not</strong> a directory script scanner. It opens a UDP socket bound to <strong><code>127.0.0.1:8080</code></strong>, <code>recvfrom</code>s datagrams, and passes each to <code>system()</code> ("Command received was longer than buffer - ignoring"). A localhost command-exec surface — potentially useful later as a control channel, but useless as an <em>autonomous</em> persistence hook (needs a local sender). Persistence therefore rides the overlay <code>systemd/</code> subtree, as above.
+</div>
+
+<h3>7.3 &nbsp;Reproducibility + test-gap closed</h3>
+<p class="small">The whole build is one command — <code>tools/build_djinn_image.py --root-hash-file &lt;hash&gt;</code> (carve → <code>debugfs</code> edits from the version-controlled <code>payload/</code> → <code>e2fsck</code> → <code>xz</code> → <code>az01.py pack</code> → round-trip verify → prints sha256). Independent verification added in <code>tools/validate_djinn_image.py</code> (slow, explicit — kept OUT of the &lt;30s hermetic <code>tests/test_az01.py</code>): it repacks a <em>different-sized</em> payload through <code>az01.py</code> against the real 182 MB image (proving the resize path, not just the identity round-trip) and re-extracts the shipped modded image to assert every baked change via <code>debugfs</code>. Fast suite stays 7/7 green in ~0.4 s; the validator passes end-to-end.</p>
+
+<div class="footer">
+  Djinn · Phase 0/1 audit checkpoint + Phase 2 build record · generated 2026-07-14 by the Fable audit pass, extended by the Opus Phase 2 build.
+  All findings from static analysis of extracted firmware; no hardware was touched. Next: the mandatory <strong>Phase 3 recovery kit</strong> (stock restore staged + <code>rkdeveloptool</code> maskrom path rehearsed + written runbook), then the human-gated <strong>Phase 4</strong> first flash.
+</div>
+</div>
