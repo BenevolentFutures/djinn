@@ -1,15 +1,23 @@
 #!/bin/sh
-# Djinn re-apply — idempotent boot hook. Restores root/SSH access and seeds a
-# self-contained kit on the persistent /data partition so that access survives
-# an official Engine OS update (which replaces the rootfs but leaves /data).
+# Djinn re-apply — idempotent boot hook. Restores root/SSH access on every boot
+# of our modded image and seeds a self-contained kit on the persistent /data
+# partition.
 #
 # Two layers cooperate:
-#   * BAKED: shipped in our modded rootfs at /opt/djinn/. Runs on the first boot
-#     of our image via /etc/systemd/system/djinn-reapply.service.
-#   * RUNTIME (/data): this script seeds /data/system/djinn/ + installs a copy of
-#     itself and an enablement unit into the /etc overlay's systemd/ subtree
-#     (which the boot-wipe does NOT touch). After a stock reflash, the overlay
-#     unit re-invokes /data/system/djinn/reapply.sh and access is restored.
+#   * BAKED (reliable): shipped in our modded rootfs at /opt/djinn/. Enabled by a
+#     symlink baked into the LOWER rootfs (/etc/systemd/system/...wants), so the
+#     device's systemd sees it at every boot of our image and re-applies access
+#     after the per-boot overlay wipe. This is the layer we depend on.
+#   * RUNTIME (/data, UNVERIFIED self-heal): this script also installs a copy of
+#     itself + an enablement unit into the /etc overlay's systemd/ subtree (which
+#     the boot-wipe does NOT erase). The INTENT is that after an official update
+#     replaces the rootfs, the overlay unit re-invokes /data/system/djinn/reapply.sh.
+#     CAVEAT: this deck has no initramfs and nothing issues `systemctl daemon-reload`
+#     after the /etc overlay mounts, so a fresh systemd coldplugs multi-user.target.wants
+#     from the STOCK lower /etc and may NEVER schedule an overlay-only unit. The files
+#     survive the wipe on disk, but being scheduled by systemd is unproven and likely
+#     fails. Treat re-flashing the modded image as the real post-update recovery
+#     (see RUNBOOK.md "Recovery"). This layer is boot-gated to Phase 4 to confirm.
 #
 # Design rule: NEVER fail the boot. Every write is guarded; the script always
 # exits 0. Ordering (see the unit) guarantees this runs AFTER the overlay
@@ -43,7 +51,9 @@ chmod 600 "$DJINN_DATA/authorized_keys" "$DJINN_DATA/root.hash" 2>/dev/null || t
 # --- 1. Install re-apply + sshd enablement into the /etc OVERLAY ----------
 # The systemd/ subtree of the overlay is NOT wiped, so a unit + its wants
 # symlink placed here survive both the per-boot tmpfiles wipe AND a stock
-# rootfs reflash. The overlay unit points at the /data copy of this script.
+# rootfs reflash *on disk*. Whether the device's systemd will actually SCHEDULE
+# an overlay-only unit after a stock update is UNPROVEN (no initramfs, no post-
+# mount daemon-reload) — see the header CAVEAT. Best-effort insurance only.
 mkdir -p "$OVL_SYS/multi-user.target.wants" 2>/dev/null || true
 if [ ! -s "$OVL_SYS/djinn-reapply.service" ]; then
   cat > "$OVL_SYS/djinn-reapply.service" <<EOF 2>/dev/null || true
@@ -75,7 +85,7 @@ ln -sf "$SSHD_UNIT" "$OVL_SYS/multi-user.target.wants/sshd.service" 2>/dev/null 
 #     wiped every boot, so this drop-in must be rewritten here each time).
 mkdir -p /etc/ssh/sshd_config.d 2>/dev/null || true
 cat > /etc/ssh/sshd_config.d/20-djinn.conf <<EOF 2>/dev/null || true
-# Djinn — read root's key from the persistent /data partition (survives updates)
+# Djinn — read root's key from the persistent /data partition first
 # and keep the stock per-home location as a fallback.
 AuthorizedKeysFile $DJINN_DATA/authorized_keys .ssh/authorized_keys
 PermitRootLogin prohibit-password

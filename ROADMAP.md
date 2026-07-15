@@ -21,12 +21,19 @@ phase below should be agent-drivable and self-validating. The only human-gated s
 - [x] Inject the **Djinn ed25519 key** (`~/.gregorovich/djinn/id_djinn`) into `/root/.ssh/authorized_keys`
       (stock CA line kept); **enable sshd** via a `multi-user.target.wants` symlink (OpenSSH already shipped).
 - [x] Set a known **root password** (SHA-512 in `/etc/shadow`, UART lifeline); add `/opt/djinn/` payload dir.
-- [x] **Persistence:** baked `djinn-reapply.service` + `/data` runtime kit (`/data/system/djinn/` + overlay
-      `systemd/` unit) that re-applies access after an official update — sandbox-validated across boot/update.
-- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `b482cc1f…8165f6`); digests OK; **round-trip proven**
+- [x] **Persistence (baked layer — reliable):** `djinn-reapply.service` enabled by a symlink baked into the
+      LOWER rootfs, so it runs on **every boot of our image** and re-applies access after the per-boot overlay
+      wipe. Idempotency + never-fail-boot re-verified in a path-rewritten sandbox (3× → exit 0, single root
+      shadow line).
+- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `b0ced685…e206d`); digests OK; **round-trip proven**
       (re-carve from the modded image → every change survives). One-command build: `tools/build_djinn_image.py`;
       independent check: `tools/validate_djinn_image.py`.
-- [ ] 🔒 **Boot-gated** (needs Phase 4 flash): confirm the `/data` reapply actually fires on a real update.
+- [ ] ⚠️ **Post-update self-heal — UNVERIFIED, likely ineffective** (P2 review 2026-07-14): the `/data` kit
+      writes an enablement unit into the `/etc` overlay's non-wiped `systemd/` subtree, but this deck has **no
+      initramfs** (`bootz … -`) and **nothing runs `systemctl daemon-reload`** after `etc.mount`, so a fresh
+      systemd coldplugs `multi-user.target.wants` from the STOCK lower `/etc` and **may never schedule an
+      overlay-only unit**. Files survive the wipe on disk; being *scheduled* is the gap. **Reliable post-update
+      recovery = re-flash the modded image** (see `RUNBOOK.md`). Boot-gated to Phase 4 to confirm/refute.
 - [x] Fold Phase 1 recon corrections back into `PHASE1-FINDINGS.md`.
 
 ## Phase 3 — The recovery kit (zero risk, MANDATORY before any flash)
@@ -48,8 +55,10 @@ phase below should be agent-drivable and self-validating. The only human-gated s
 ---
 ### Open decisions
 - Screen strategy: fully replace Engine, or coexist as an alt "Djinn mode"?
-- ~~Persistence~~ **DECIDED (2026-07-14):** bake into the image **AND** re-apply from `/data` via
-  `djinn-reapply.service`. The baked layer works on first flash; the `/data` kit (which the AZ01 update never
-  touches) re-applies our access after an official update, surviving the per-boot overlay wipe by living in
-  the overlay's non-wiped `systemd/` subtree. (`az01-script-runner` was evaluated as a hook and rejected — it
-  is a UDP `127.0.0.1:8080` → `system()` listener, not a directory scanner.)
+- ~~Persistence~~ **DECIDED (2026-07-14, revised by P2 review):** bake into the image **AND** attempt a `/data`
+  re-apply via `djinn-reapply.service`. The **baked layer is the one we rely on** — enabled from the lower
+  rootfs, it runs every boot of our image and survives the per-boot overlay wipe. The `/data` self-heal kit
+  (which the AZ01 update never touches) is **best-effort insurance whose scheduling after an official update is
+  unproven** (no initramfs + no post-mount `daemon-reload` → overlay-only unit may not coldplug); **re-flashing
+  the modded image is the canonical post-update recovery.** (`az01-script-runner` was evaluated as a hook and
+  rejected — it is a UDP `127.0.0.1:8080` → `system()` listener, not a directory scanner.)

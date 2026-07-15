@@ -11,10 +11,17 @@ Contents (baked into the modded rootfs):
   root.hash         SHA-512 crypt hash of the root password (UART lifeline)
   README            this file
 
-The reapply hook is enabled via /etc/systemd/system/djinn-reapply.service and,
-on first boot, installs a persistent copy of itself under /data/system/djinn/
-plus an enablement unit in the /etc overlay's systemd/ subtree, so root/SSH
-access survives an official Engine OS update (which replaces the rootfs but
-leaves the /data partition intact).
+The reapply hook is enabled via /etc/systemd/system/djinn-reapply.service (a
+symlink baked into the lower rootfs), so it runs on every boot of THIS image and
+re-applies root/SSH access after the per-boot overlay wipe. On first boot it also
+installs a persistent copy of itself under /data/system/djinn/ plus an enablement
+unit in the /etc overlay's systemd/ subtree, INTENDED to self-heal access after an
+official Engine OS update (which replaces the rootfs but leaves /data intact).
+
+CAVEAT: the post-update self-heal is UNVERIFIED and likely ineffective — this deck
+has no initramfs and nothing runs `systemctl daemon-reload` after the /etc overlay
+mounts, so a fresh systemd coldplugs unit enablement from the STOCK lower /etc and
+may never schedule an overlay-only unit. The reliable recovery after an official
+update is to RE-FLASH the modded image. See RUNBOOK.md.
 
 Recovery kit: firmware/DJINN-CREDENTIALS.md (off-device, never committed).

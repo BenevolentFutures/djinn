@@ -283,9 +283,9 @@
       <ul class="checks">
         <li><span class="bx y">✔</span>Djinn ed25519 key injected (stock CA kept)</li>
         <li><span class="bx y">✔</span>sshd enabled; root password set (UART lifeline)</li>
-        <li><span class="bx y">✔</span><span class="mono">/data</span> persistence kit (survives updates)</li>
+        <li><span class="bx y">✔</span>Baked reapply re-applies access every boot (reliable)</li>
         <li><span class="bx y">✔</span>Round-trip proven; one-command builder</li>
-        <li><span class="bx a">◐</span>Runtime reapply firing — <b style="color:var(--amber)">boot-gated → P4</b></li>
+        <li><span class="bx a">◐</span><span class="mono">/data</span> self-heal after official update — <b style="color:var(--amber)">unproven, likely no; re-flash to recover</b></li>
       </ul>
     </div>
 
@@ -348,7 +348,7 @@
         <dt>SSH key</dt><dd><span class="m">~/.gregorovich/djinn/id_djinn</span> <small>ed25519, dedicated</small></dd>
         <dt>Root pw</dt><dd>set for UART · in <span class="m">DJINN-CREDENTIALS.md</span> <small>(gitignored)</small></dd>
         <dt>Image</dt><dd><span class="m">PRIMEGO-5.0.3-djinn.img</span></dd>
-        <dt>sha256</dt><dd><span class="m" style="font-size:10.5px">b482cc1f…8165f6</span> <small>build-specific</small></dd>
+        <dt>sha256</dt><dd><span class="m" style="font-size:10.5px">b0ced685…e206d</span> <small>build-specific</small></dd>
       </dl>
       <div class="chips" style="margin-top:14px">
         <span class="chip"><b>tools/</b> az01.py</span>
