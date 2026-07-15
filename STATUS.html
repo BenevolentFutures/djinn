@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DJINN // Mission Console</title>
+<style>
+  :root{
+    --bg:#0a0b0d; --bg2:#0e1013; --panel:#131619; --panel2:#171b1f;
+    --line:#23282e; --line2:#2d343b;
+    --ink:#e8eef2; --muted:#8a949c; --dim:#565f67;
+    --cyan:#12d3e6; --cyan-dim:#0a7f8c; --teal:#1fe0b0;
+    --amber:#ff9a2e; --amber-dim:#b3651a;
+    --mag:#ff3d7f; --red:#ff5252; --violet:#a274ff;
+    --green:#2ee6a0;
+    --lcd:#7dfbe9;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    --brush:linear-gradient(145deg,#1a1e22 0%,#121518 40%,#0e1114 100%);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(18,211,230,.06), transparent 60%),
+      radial-gradient(900px 500px at 0% 110%, rgba(255,154,46,.05), transparent 55%),
+      var(--bg);
+    color:var(--ink); font-family:var(--sans); line-height:1.5;
+    -webkit-font-smoothing:antialiased; padding:0 0 80px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 22px}
+  .mono{font-family:var(--mono)}
+  a{color:var(--cyan);text-decoration:none}
+
+  /* ---------- MASTHEAD (deck header) ---------- */
+  .deck{
+    background:var(--brush);
+    border:1px solid var(--line2);
+    border-radius:16px;
+    box-shadow:0 1px 0 rgba(255,255,255,.03) inset, 0 24px 60px rgba(0,0,0,.5);
+    padding:20px 24px; margin-bottom:22px;
+    display:grid; grid-template-columns:1fr auto; gap:20px; align-items:center;
+    position:relative; overflow:hidden;
+  }
+  .deck::before{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(90deg,rgba(255,255,255,.015) 0 2px,transparent 2px 5px);
+    pointer-events:none}
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .brand h1{font-family:var(--mono);font-size:34px;letter-spacing:.32em;margin:0;
+    color:var(--ink);text-shadow:0 0 22px rgba(18,211,230,.25);font-weight:600}
+  .brand .slash{color:var(--cyan)}
+  .tagline{color:var(--muted);font-size:13px;letter-spacing:.02em;margin-top:6px;max-width:560px}
+  .readouts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .ro{font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+    border:1px solid var(--line2);border-radius:7px;padding:6px 10px;
+    background:#0c0f12;color:var(--muted);display:flex;gap:8px;align-items:center}
+  .ro b{color:var(--lcd);font-weight:600}
+  .ro .k{color:var(--dim);text-transform:uppercase;font-size:9.5px}
+  .dot{width:7px;height:7px;border-radius:50%;box-shadow:0 0 8px currentColor}
+  .dot.on{color:var(--green);background:var(--green)}
+  .dot.act{color:var(--amber);background:var(--amber);animation:blink 1.4s ease-in-out infinite}
+  .dot.gate{color:var(--red);background:var(--red)}
+
+  /* jog wheel */
+  .jog{position:relative;width:150px;height:150px;flex:0 0 auto}
+  .jog svg{transform:rotate(-90deg)}
+  .jog .hub{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center}
+  .jog .pct{font-family:var(--mono);font-size:30px;color:var(--lcd);letter-spacing:.02em;
+    text-shadow:0 0 16px rgba(125,251,233,.4);line-height:1}
+  .jog .lbl{font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--amber);
+    text-transform:uppercase;margin-top:5px}
+  .jog .sub{font-size:9px;color:var(--dim);letter-spacing:.1em;margin-top:2px}
+
+  /* ---------- WAVEFORM TIMELINE ---------- */
+  .section-h{display:flex;align-items:center;gap:12px;margin:30px 2px 12px}
+  .section-h h2{font-family:var(--mono);font-size:13px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--muted);margin:0;font-weight:600}
+  .section-h .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+  .section-h .tag{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.1em}
+
+  .wave{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:16px 16px 12px;position:relative}
+  .wave-lanes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;height:88px;align-items:end}
+  .lane{position:relative;height:100%;display:flex;align-items:flex-end;gap:2px;
+    padding:0 4px;border-radius:6px;overflow:hidden;cursor:default}
+  .lane .bars{display:flex;align-items:flex-end;gap:2px;width:100%;height:100%}
+  .lane i{flex:1;border-radius:1px;opacity:.9}
+  .lane.done i{background:linear-gradient(180deg,var(--cyan),var(--cyan-dim))}
+  .lane.active i{background:linear-gradient(180deg,var(--amber),var(--amber-dim))}
+  .lane.active{box-shadow:0 0 0 1px var(--amber-dim) inset, 0 0 24px rgba(255,154,46,.12);
+    animation:pulsebg 2.2s ease-in-out infinite}
+  .lane.gate i{background:linear-gradient(180deg,var(--red),#5c1f1f);opacity:.75}
+  .lane.future i{background:linear-gradient(180deg,#39424a,#1c2126);opacity:.6}
+  .playhead{position:absolute;top:8px;bottom:26px;width:2px;background:var(--amber);
+    box-shadow:0 0 12px var(--amber);border-radius:2px}
+  .wave-axis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:9px}
+  .wave-axis span{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;
+    color:var(--dim);text-align:center}
+  .wave-axis span b{display:block;color:var(--muted);font-size:10px;letter-spacing:.1em}
+
+  /* ---------- PAD GRID ---------- */
+  .pads{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:820px){.pads{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:520px){.pads{grid-template-columns:1fr}}
+  .pad{background:var(--brush);border:1px solid var(--line2);border-radius:13px;
+    padding:15px 16px 16px;position:relative;overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .pad::after{content:"";position:absolute;left:0;right:0;top:0;height:3px}
+  .pad.done::after{background:linear-gradient(90deg,var(--cyan),var(--teal));box-shadow:0 0 14px var(--cyan)}
+  .pad.active::after{background:linear-gradient(90deg,var(--amber),#ffd08a);box-shadow:0 0 16px var(--amber);
+    animation:sweep 2.4s linear infinite}
+  .pad.gate::after{background:linear-gradient(90deg,var(--red),var(--mag));box-shadow:0 0 14px var(--red)}
+  .pad.future::after{background:linear-gradient(90deg,#39424a,#242a30)}
+  .pad-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+  .pad-n{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--dim)}
+  .pill{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    padding:3px 8px;border-radius:20px;border:1px solid currentColor;white-space:nowrap}
+  .pill.done{color:var(--teal)} .pill.active{color:var(--amber)}
+  .pill.gate{color:var(--red)} .pill.future{color:var(--dim)}
+  .pad h3{margin:0 0 4px;font-size:15.5px;letter-spacing:-.01em;color:var(--ink)}
+  .pad .desc{font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.45}
+  .checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+  .checks li{font-size:11.5px;color:var(--muted);display:flex;gap:8px;align-items:flex-start;line-height:1.4}
+  .checks .bx{font-family:var(--mono);font-size:11px;flex:0 0 auto;margin-top:1px}
+  .checks .bx.y{color:var(--cyan)} .checks .bx.n{color:var(--dim)}
+  .checks .bx.a{color:var(--amber)} .checks .bx.g{color:var(--red)}
+  .checks li.q{color:var(--dim)}
+
+  /* ---------- INFO PANELS ---------- */
+  .cols{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .panel h4{margin:0 0 12px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--cyan)}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:7px 14px;font-size:12.5px}
+  .kv dt{color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:.03em}
+  .kv dd{margin:0;color:var(--ink)}
+  .kv dd .m{font-family:var(--mono);font-size:11.5px;color:var(--lcd)}
+  .kv dd small{color:var(--muted)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:7px;
+    background:#0c0f12;border:1px solid var(--line2);color:var(--muted)}
+  .chip b{color:var(--lcd);font-weight:500}
+
+  /* VU risk meters */
+  .vu{display:flex;flex-direction:column;gap:11px;margin-top:2px}
+  .vu-row{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:center}
+  .vu-row .name{font-size:12px;color:var(--ink)}
+  .vu-row .name small{display:block;color:var(--dim);font-size:10.5px;font-family:var(--mono);margin-top:1px}
+  .meter{height:9px;border-radius:5px;background:#0c0f12;border:1px solid var(--line2);overflow:hidden;position:relative}
+  .meter i{display:block;height:100%;border-radius:5px}
+  .meter i.lo{width:32%;background:linear-gradient(90deg,var(--green),#1c8f63)}
+  .meter i.md{width:60%;background:linear-gradient(90deg,var(--amber),#8a4e12)}
+  .meter i.hi{width:82%;background:linear-gradient(90deg,var(--red),#611)}
+  .vu-row .lv{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase}
+  .lv.lo{color:var(--green)} .lv.md{color:var(--amber)} .lv.hi{color:var(--red)}
+
+  /* towers */
+  .towers{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.towers{grid-template-columns:1fr}}
+  .tower{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);
+    border-radius:12px;padding:16px 18px;position:relative}
+  .tower .badge{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--violet);
+    text-transform:uppercase}
+  .tower h3{margin:6px 0 6px;font-size:16px}
+  .tower p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .arrow{text-align:center;color:var(--dim);font-family:var(--mono);font-size:11px;
+    letter-spacing:.2em;margin:16px 0 6px}
+
+  /* living-doc banner */
+  .living{margin-top:26px;border:1px dashed var(--amber-dim);background:rgba(255,154,46,.05);
+    border-radius:12px;padding:14px 18px;display:flex;gap:14px;align-items:flex-start}
+  .living .ic{font-size:20px;line-height:1}
+  .living .t{font-size:12.5px;color:var(--muted);line-height:1.5}
+  .living .t b{color:var(--amber)}
+  .living code{font-family:var(--mono);font-size:11.5px;color:var(--lcd);
+    background:#0c0f12;padding:1px 6px;border-radius:5px;border:1px solid var(--line2)}
+
+  footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+    font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.06em}
+
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  @keyframes pulsebg{0%,100%{box-shadow:0 0 0 1px var(--amber-dim) inset,0 0 20px rgba(255,154,46,.10)}
+    50%{box-shadow:0 0 0 1px var(--amber) inset,0 0 34px rgba(255,154,46,.22)}}
+  @keyframes sweep{0%{filter:brightness(1)}50%{filter:brightness(1.6)}100%{filter:brightness(1)}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- MASTHEAD -->
+  <header class="deck">
+    <div>
+      <div class="brand">
+        <h1>DJINN<span class="slash">//</span></h1>
+        <div>
+          <div class="tagline">Total root ownership of an original <b style="color:var(--ink)">Denon Prime&nbsp;Go</b> — the break-in and the base for two towers. The spirit bound into the vessel; the DJ in the machine.</div>
+        </div>
+      </div>
+      <div class="readouts">
+        <span class="ro"><span class="k">Deck</span><b>PRIME&nbsp;GO</b></span>
+        <span class="ro"><span class="k">SoC</span><b>RK3288</b></span>
+        <span class="ro"><span class="k">OS</span><b>Engine&nbsp;5.0.3&nbsp;→&nbsp;djinn</b></span>
+        <span class="ro"><span class="k">Sig</span><b style="color:var(--green)">UNSIGNED&nbsp;·&nbsp;v2</b></span>
+        <span class="ro"><span class="dot on"></span>Phases&nbsp;0–2</span>
+        <span class="ro"><span class="dot act"></span>Phase&nbsp;3&nbsp;live</span>
+        <span class="ro"><span class="dot gate"></span>Flash&nbsp;gated</span>
+      </div>
+    </div>
+
+    <!-- JOG WHEEL PROGRESS -->
+    <div class="jog">
+      <svg width="150" height="150" viewBox="0 0 150 150">
+        <circle cx="75" cy="75" r="64" fill="none" stroke="#161a1e" stroke-width="12"/>
+        <circle cx="75" cy="75" r="64" fill="none" stroke="url(#g)" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="177"/>
+        <circle cx="75" cy="75" r="49" fill="none" stroke="#20262c" stroke-width="1"/>
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#12d3e6"/><stop offset="1" stop-color="#1fe0b0"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="hub">
+        <div class="pct">56%</div>
+        <div class="lbl">Phase 3</div>
+        <div class="sub">3 / 6 DECKS LOADED</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- WAVEFORM TIMELINE -->
+  <div class="section-h"><h2>Mission Timeline</h2><span class="rule"></span><span class="tag">playhead ▸ P3</span></div>
+  <div class="wave">
+    <div class="wave-lanes" id="lanes"></div>
+    <div class="playhead" style="left:calc(16px + (100% - 32px)*0.585)"></div>
+    <div class="wave-axis">
+      <span><b>P0</b>Recon</span>
+      <span><b>P1</b>Toolchain</span>
+      <span><b>P2</b>Rootfs</span>
+      <span><b>P3</b>Recovery</span>
+      <span><b>P4</b>Flash</span>
+      <span><b>P5</b>Screen</span>
+    </div>
+  </div>
+
+  <!-- PHASE PADS -->
+  <div class="section-h"><h2>Performance Pads · Phases</h2><span class="rule"></span><span class="tag">lit = done · pulse = active · red = gated</span></div>
+  <div class="pads">
+
+    <div class="pad done">
+      <div class="pad-top"><span class="pad-n">PAD 0</span><span class="pill done">Done</span></div>
+      <h3>Recon</h3>
+      <p class="desc">Static analysis of official firmware. Zero hardware, zero risk.</p>
+      <ul class="checks">
+        <li><span class="bx y">✔</span>Unsigned confirmed through latest 5.0.3 (SHA-1 only)</li>
+        <li><span class="bx y">✔</span>AZ01 (Engine OS 5) container decoded end to end</li>
+        <li><span class="bx y">✔</span>Screen seam + UART shell located</li>
+        <li><span class="bx y">✔</span>Firmware + recovery tooling installed</li>
+      </ul>
+    </div>
+
+    <div class="pad done">
+      <div class="pad-top"><span class="pad-n">PAD 1</span><span class="pill done">Done</span></div>
+      <h3>AZ01 Toolchain</h3>
+      <p class="desc">A packer that owns the update-image format.</p>
+      <ul class="checks">
+        <li><span class="bx y">✔</span><span class="mono">az01.py</span> unpack / pack / info / verify</li>
+        <li><span class="bx y">✔</span>Stock 5.0.3 round-trips <b>byte-identical</b></li>
+        <li><span class="bx y">✔</span>7 hermetic tests + real-image smoke (~0.4s)</li>
+        <li><span class="bx n">·</span>Old FIT (3.4.0) support — deferred, not needed</li>
+      </ul>
+    </div>
+
+    <div class="pad done">
+      <div class="pad-top"><span class="pad-n">PAD 2</span><span class="pill done">Built</span></div>
+      <h3>Modded Rootfs</h3>
+      <p class="desc">The image that gives us persistent root/SSH. Built + offline-verified.</p>
+      <ul class="checks">
+        <li><span class="bx y">✔</span>Djinn ed25519 key injected (stock CA kept)</li>
+        <li><span class="bx y">✔</span>sshd enabled; root password set (UART lifeline)</li>
+        <li><span class="bx y">✔</span><span class="mono">/data</span> persistence kit (survives updates)</li>
+        <li><span class="bx y">✔</span>Round-trip proven; one-command builder</li>
+        <li><span class="bx a">◐</span>Runtime reapply firing — <b style="color:var(--amber)">boot-gated → P4</b></li>
+      </ul>
+    </div>
+
+    <div class="pad active">
+      <div class="pad-top"><span class="pad-n">PAD 3</span><span class="pill active">● Live</span></div>
+      <h3>Recovery Kit</h3>
+      <p class="desc">The mandatory safety net before any flash. In progress (Fable agent).</p>
+      <ul class="checks">
+        <li><span class="bx a">▸</span>Stage stock <span class="mono">5.0.3.img</span> as known-good restore</li>
+        <li><span class="bx a">▸</span>Rehearse <span class="mono">rkdeveloptool</span> maskrom path</li>
+        <li><span class="bx a">▸</span>Document RK3288 Prime Go maskrom entry</li>
+        <li><span class="bx a">▸</span>Write <span class="mono">RUNBOOK.md</span> (steps · failures · rollback)</li>
+      </ul>
+    </div>
+
+    <div class="pad gate">
+      <div class="pad-top"><span class="pad-n">PAD 4</span><span class="pill gate">🔒 Gated</span></div>
+      <h3>First Flash</h3>
+      <p class="desc">The one irreversible-ish step. Human-gated — Atin's gigging deck.</p>
+      <ul class="checks">
+        <li><span class="bx g">▪</span>Operator confirms deck on stock 5.0.3</li>
+        <li><span class="bx g">▪</span>Non-gig maintenance window chosen</li>
+        <li><span class="bx g">▪</span>Flash via official updater → confirm <b>SSH root</b></li>
+        <li><span class="bx g">▪</span>Read board rev (<span class="mono">jp07/08/11</span>) at root time</li>
+      </ul>
+    </div>
+
+    <div class="pad future">
+      <div class="pad-top"><span class="pad-n">PAD 5</span><span class="pill future">Queued</span></div>
+      <h3>Screen &amp; Controls</h3>
+      <p class="desc">Own the framebuffer + the control bus, then hand off to the towers.</p>
+      <ul class="checks">
+        <li><span class="bx n">▫</span>Coexist / replace <span class="mono">engine.service</span> on <span class="mono">/dev/fb0</span></li>
+        <li><span class="bx n">▫</span>Tap the internal MIDI bus → every control</li>
+        <li><span class="bx n">▫</span>Package a clean base layer → Towers</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- SUBSTRATE + ACCESS -->
+  <div class="section-h"><h2>The Substrate</h2><span class="rule"></span><span class="tag">verified on real firmware</span></div>
+  <div class="cols">
+    <div class="panel">
+      <h4>Hard Facts</h4>
+      <dl class="kv">
+        <dt>SoC</dt><dd><span class="m">Rockchip RK3288</span> <small>· ARMv7l · maskrom-recoverable</small></dd>
+        <dt>Kernel</dt><dd><span class="m">6.6.119-az01-rt67</span> <small>PREEMPT_RT</small></dd>
+        <dt>Rootfs</dt><dd>~515 MB <span class="m">ext2</span>, XZ in the image · mounted <span class="m">ro</span></dd>
+        <dt>Format</dt><dd><span class="m">AZ01 v2</span> — SHA-1 hash-only, <b style="color:var(--green)">no signature path</b></dd>
+        <dt>Screen seam</dt><dd><span class="m">engine.service</span> → Qt5 → <span class="m">/dev/fb0</span>; controls = internal MIDI</dd>
+        <dt>Shell</dt><dd>UART console on <span class="m">ttyS2</span> (solder pads)</dd>
+        <dt>Persistence</dt><dd><span class="m">/data</span> partition · <span class="m">/etc,/var</span> overlayfs · per-boot wipe spares <span class="m">systemd/</span></dd>
+        <dt>Curio</dt><dd><span class="m">az01-script-runner</span> = UDP 127.0.0.1:8080 → <span class="m">system()</span></dd>
+      </dl>
+    </div>
+    <div class="panel">
+      <h4>Access &amp; Artifacts</h4>
+      <dl class="kv">
+        <dt>SSH key</dt><dd><span class="m">~/.gregorovich/djinn/id_djinn</span> <small>ed25519, dedicated</small></dd>
+        <dt>Root pw</dt><dd>set for UART · in <span class="m">DJINN-CREDENTIALS.md</span> <small>(gitignored)</small></dd>
+        <dt>Image</dt><dd><span class="m">PRIMEGO-5.0.3-djinn.img</span></dd>
+        <dt>sha256</dt><dd><span class="m" style="font-size:10.5px">b482cc1f…8165f6</span> <small>build-specific</small></dd>
+      </dl>
+      <div class="chips" style="margin-top:14px">
+        <span class="chip"><b>tools/</b> az01.py</span>
+        <span class="chip"><b>tools/</b> build_djinn_image.py</span>
+        <span class="chip"><b>tools/</b> validate_djinn_image.py</span>
+        <span class="chip"><b>payload/</b> reapply.sh + units</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RISK METERS -->
+  <div class="section-h"><h2>Channel Levels · Risk</h2><span class="rule"></span><span class="tag">watch the reds</span></div>
+  <div class="panel">
+    <div class="vu">
+      <div class="vu-row">
+        <div class="name">Bricking<small>maskrom = near-unbrickable</small></div>
+        <div class="meter"><i class="lo"></i></div><div class="lv lo">LOW</div>
+      </div>
+      <div class="vu-row">
+        <div class="name">Persistence unproven<small>reapply firing is boot-gated to P4</small></div>
+        <div class="meter"><i class="md"></i></div><div class="lv md">MED</div>
+      </div>
+      <div class="vu-row">
+        <div class="name">Maskrom entry unknown<small>RK3288 Prime Go button combo — P3 research</small></div>
+        <div class="meter"><i class="md"></i></div><div class="lv md">MED</div>
+      </div>
+      <div class="vu-row">
+        <div class="name">v3 signing window<small>denon-1.pub staged; a signed release could lock the door</small></div>
+        <div class="meter"><i class="hi"></i></div><div class="lv hi">TIME</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOWNSTREAM TOWERS -->
+  <div class="section-h"><h2>Downstream · The Towers</h2><span class="rule"></span><span class="tag">Djinn hands up the base</span></div>
+  <div class="towers">
+    <div class="tower">
+      <span class="badge">Tower 1</span>
+      <h3>The Esoteric Instrument</h3>
+      <p>Turn the deck into a personality-full physical programming interface — screen, jogs, and pads as a ritual control surface. The grown-up form of "drive Claude Code from the controls."</p>
+    </div>
+    <div class="tower">
+      <span class="badge">Tower 2</span>
+      <h3>The All-In DJ Player</h3>
+      <p>A from-scratch DJ player running natively on the owned hardware — kin to Acetate / Ra, but on the metal. An agent-driven conquest, end to end.</p>
+    </div>
+  </div>
+  <div class="arrow">P5 ─────▸ HANDOFF ─────▸ TOWER 1 · TOWER 2</div>
+
+  <!-- LIVING DOC -->
+  <div class="living">
+    <div class="ic">🜂</div>
+    <div class="t">
+      <b>This is a living console.</b> It is the canonical at-a-glance map of Djinn and is meant to be
+      <b>updated at every phase boundary</b> — whenever a pad flips state, the jog-wheel percentage moves,
+      the image sha256 changes, or a risk level shifts. Regenerate it as work lands; don't let it drift.
+      Source of truth for the details it summarizes: <code>ROADMAP.md</code>,
+      <code>research/CHECKPOINT-…​.html</code>, and <code>firmware/MANIFEST.md</code>.
+    </div>
+  </div>
+
+  <footer>
+    <span>DJINN · MISSION CONSOLE</span>
+    <span>LAST SYNC · 2026-07-14 · POST-PHASE-2 · P3 IN FLIGHT</span>
+    <span>NO HARDWARE TOUCHED</span>
+  </footer>
+
+</div>
+
+<script>
+  // Deterministic per-phase waveform bars (no RNG — stable across reloads).
+  const states = ['done','done','done','active','gate','future'];
+  const seeds  = [7,3,9,5,2,6];
+  const lanes = document.getElementById('lanes');
+  states.forEach((st,li)=>{
+    const lane = document.createElement('div');
+    lane.className = 'lane '+st;
+    const bars = document.createElement('div'); bars.className='bars';
+    let s = seeds[li]*97+li*31;
+    for(let i=0;i<22;i++){
+      s = (s*1103515245 + 12345) & 0x7fffffff;
+      const base = st==='future'||st==='gate' ? 18 : 30;
+      const amp  = st==='active' ? 62 : st==='done' ? 58 : 34;
+      const h = base + (s % amp);
+      const b = document.createElement('i');
+      b.style.height = h + '%';
+      bars.appendChild(b);
+    }
+    lane.appendChild(bars);
+    lanes.appendChild(lane);
+  });
+</script>
+</body>
+</html>
