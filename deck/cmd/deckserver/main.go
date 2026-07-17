@@ -28,6 +28,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -224,19 +225,42 @@ func main() {
 		go streamMIDI(*midiDev, sendJSON)
 	}
 
-	// reader: apply screen pushes from the Mac
+	// reader: apply commands from the Mac (screen pushes + control messages)
 	go func() {
 		sc := bufio.NewScanner(conn)
 		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 		for sc.Scan() {
-			var c screenCmd
-			if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+			// peek the type first — the Mac multiplexes screen pushes and
+			// out-of-band control messages (e.g. poweroff) on one socket.
+			var probe struct {
+				T string `json:"t"`
+			}
+			if err := json.Unmarshal(sc.Bytes(), &probe); err != nil {
 				fmt.Fprintf(os.Stderr, "bad cmd: %v\n", err)
 				continue
 			}
-			if c.T == "screen" {
+			switch probe.T {
+			case "screen":
+				var c screenCmd
+				if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+					fmt.Fprintf(os.Stderr, "bad screen: %v\n", err)
+					continue
+				}
 				d.setScreen(c)
 				fmt.Fprintf(os.Stderr, "rendered %d buttons\n", len(c.Buttons))
+			case "poweroff":
+				// Shift+Eject on the surface, confirmed by the Mac brain's 2s
+				// long-hold, asks the whole unit to shut down. Sync first so the
+				// filesystem is consistent, then poweroff. This ends the session.
+				fmt.Fprintln(os.Stderr, "POWEROFF requested by mac — syncing + shutting down")
+				d.splash("POWERING OFF")
+				exec.Command("sync").Run()
+				if err := exec.Command("/sbin/poweroff").Run(); err != nil {
+					fmt.Fprintf(os.Stderr, "/sbin/poweroff failed: %v — trying poweroff\n", err)
+					exec.Command("poweroff").Run()
+				}
+			default:
+				// unknown command type: ignore (forward-compatible)
 			}
 		}
 	}()
