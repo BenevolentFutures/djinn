@@ -16,3 +16,7 @@ log/
 __pycache__/
 *.pyc
 .venv/
+
+# compiled bridge binaries
+deck/mac/djinn-injector
+djinn-bridge
