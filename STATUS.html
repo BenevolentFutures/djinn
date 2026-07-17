@@ -324,6 +324,7 @@
         <li><span class="bx y">✔</span>Full MIDI control map — every control → ch + note/CC + behavior (<span class="mono">PHASE5-midi-map.md</span>); all 5 "special" controls emit</li>
         <li><span class="bx y">✔</span>Transport: deck→Mac over the Ethernet Link — generic deck device server + Mac brain (JSON/TCP); first artifact <b style="color:var(--green)">Tower 1 · Sekhem_Prime</b> switches c11 workspaces from the touchscreen (webcam-validated)</li>
         <li><span class="bx y">✔</span>Own the audio out — pure-Go ALSA tone (<span class="mono">cmd/tone</span>) out the JP11 codec, heard on headphones; 4ch S32_LE@44.1k, ch0/1 = Cue L/R, level in software</li>
+        <li><span class="bx y">✔</span>Tower 2 audio feasibility = <b style="color:var(--green)">GO</b> — pure-Go RT writer clean to <b>2.9 ms</b> buffer (0 xrun, SCHED_FIFO); DSP headroom <b>150–235× realtime/core</b> × 4 cores; owner_pid-verified. Probes <span class="mono">cmd/{alat,dspbench,caprec}</span>; verdict <span class="mono">research/TOWER2-audio.md</span></li>
         <li><span class="bx n">·</span>Package a clean base layer → Towers</li>
       </ul>
     </div>
@@ -397,7 +398,7 @@
     <div class="tower">
       <span class="badge">Tower 2</span>
       <h3>The All-In DJ Player</h3>
-      <p>A from-scratch DJ player running natively on the owned hardware — kin to Acetate / Ra, but on the metal. An agent-driven conquest, end to end.</p>
+      <p>A from-scratch DJ player running natively on the owned hardware — kin to Acetate / Ra, but on the metal. An agent-driven conquest, end to end. <b style="color:var(--green)">Audio engine green-lit 2026-07-17</b> — codec driven under our control, 2.9 ms RT latency, huge DSP headroom, Go viable for the audio thread (<span class="mono">research/TOWER2-audio.md</span>).</p>
     </div>
   </div>
   <div class="arrow">P5 ─────▸ HANDOFF ─────▸ TOWER 1 · TOWER 2</div>
