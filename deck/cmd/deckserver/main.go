@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"sync"
@@ -69,6 +70,17 @@ type screenCmd struct {
 type outEvent struct {
 	T  string `json:"t"`
 	ID string `json:"id,omitempty"`
+}
+
+// midiEvent is a decoded control-surface message (jog/pad/fader/button), deck→Mac.
+// The Mac brain (Sekhem Prime) decides what each (ch, kind, d1) tuple means; the
+// deck just reports. Channel/note/CC numbers per djinn/research/PHASE5-midi-map.md.
+type midiEvent struct {
+	T    string `json:"t"`    // always "midi"
+	Ch   int    `json:"ch"`   // raw MIDI channel 0-15
+	Kind string `json:"kind"` // note_on | note_off | cc | pitch
+	D1   int    `json:"d1"`   // note number / CC number / pitch LSB
+	D2   int    `json:"d2"`   // velocity / CC value / pitch MSB
 }
 
 var (
@@ -166,6 +178,7 @@ func (d *display) splash(msg string) {
 func main() {
 	hold := flag.Int("hold", 300, "seconds to run before restoring the deck")
 	dev := flag.String("dev", "/dev/input/event0", "touch input device")
+	midiDev := flag.String("midi", "/dev/snd/midiC0D0", "raw MIDI control-surface device; empty to disable")
 	mac := flag.String("mac", "", "Mac brain address host:port (e.g. 169.254.86.224:8790)")
 	flag.Parse()
 
@@ -195,13 +208,21 @@ func main() {
 	d.splash("connected — waiting for layout ...")
 
 	var writeMu sync.Mutex
-	send := func(e outEvent) {
+	sendJSON := func(v any) {
 		writeMu.Lock()
 		defer writeMu.Unlock()
-		line, _ := json.Marshal(e)
+		line, _ := json.Marshal(v)
 		conn.Write(append(line, '\n'))
 	}
+	send := func(e outEvent) { sendJSON(e) }
 	send(outEvent{T: "hello"})
+
+	// Stream the physical control surface (jogs/pads/faders/buttons) up to the
+	// Mac. Requires engine.service stopped (we're the sole MIDI consumer, so the
+	// controls become pure input with no DJ side effects).
+	if *midiDev != "" {
+		go streamMIDI(*midiDev, sendJSON)
+	}
 
 	// reader: apply screen pushes from the Mac
 	go func() {
@@ -271,4 +292,84 @@ func main() {
 		}
 	}
 	fmt.Println("done")
+}
+
+// streamMIDI reads the raw MIDI control surface and forwards each decoded channel
+// message to the Mac. It parses a raw byte stream (running status, real-time and
+// SysEx handled) rather than using ALSA seq, so it needs no seq library.
+func streamMIDI(dev string, send func(any)) {
+	f, err := os.Open(dev)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "midi open %s: %v\n", dev, err)
+		return
+	}
+	defer f.Close()
+	r := bufio.NewReader(f)
+	fmt.Fprintf(os.Stderr, "midi: streaming %s\n", dev)
+
+	var running byte // last channel-status byte (running status)
+	var data [2]byte
+	var have, need int
+	one := make([]byte, 1)
+
+	for {
+		if _, err := io.ReadFull(r, one); err != nil {
+			fmt.Fprintf(os.Stderr, "midi read: %v\n", err)
+			return
+		}
+		b := one[0]
+		switch {
+		case b >= 0xF8: // system real-time — ignore, does not affect running status
+			continue
+		case b == 0xF0: // SysEx — skip to end-of-exclusive
+			for {
+				if _, err := io.ReadFull(r, one); err != nil {
+					return
+				}
+				if one[0] == 0xF7 {
+					break
+				}
+			}
+			running, have = 0, 0
+			continue
+		case b >= 0xF1 && b <= 0xF7: // system common — clears running status
+			running, have = 0, 0
+			continue
+		case b >= 0x80: // channel status byte
+			running = b
+			have = 0
+			if hi := b & 0xF0; hi == 0xC0 || hi == 0xD0 {
+				need = 1
+			} else {
+				need = 2
+			}
+			continue
+		default: // data byte (uses running status)
+			if running == 0 {
+				continue
+			}
+			data[have] = b
+			have++
+			if have < need {
+				continue
+			}
+			have = 0
+			ch := int(running & 0x0F)
+			switch running & 0xF0 {
+			case 0x90:
+				kind := "note_on"
+				if data[1] == 0 { // note-on velocity 0 == note-off
+					kind = "note_off"
+				}
+				send(midiEvent{T: "midi", Ch: ch, Kind: kind, D1: int(data[0]), D2: int(data[1])})
+			case 0x80:
+				send(midiEvent{T: "midi", Ch: ch, Kind: "note_off", D1: int(data[0]), D2: int(data[1])})
+			case 0xB0:
+				send(midiEvent{T: "midi", Ch: ch, Kind: "cc", D1: int(data[0]), D2: int(data[1])})
+			case 0xE0:
+				send(midiEvent{T: "midi", Ch: ch, Kind: "pitch", D1: int(data[0]), D2: int(data[1])})
+				// 0xA0 poly-aftertouch, 0xC0/0xD0 program/chan-pressure: ignored
+			}
+		}
+	}
 }
