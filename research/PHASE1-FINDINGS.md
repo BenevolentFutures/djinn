@@ -1,10 +1,11 @@
 # Djinn — Phase 1 Recon Findings (Denon Prime Go)
 
 **Date:** 2026-07-13 / 14
-**Device:** Original Denon Prime Go (NOT Prime Go+). Board rev is one of `jp07` / `jp08` / `jp11`
-(latest firmware lists all three as compatible) — **exact rev TBD, confirmed at root time** via
-`cat /proc/device-tree/compatible` or the U-Boot boot log. (The 2021 2.0.2 image self-described as
-"JP11 upgrade image," which is why jp11 is the leading guess — but that is an inference, not verified.)
+**Device:** Original Denon Prime Go (NOT Prime Go+). Board rev **CONFIRMED on-device: `jp11`**
+(Phase 4, 2026-07-17) — `/proc/device-tree/compatible` = `inmusic,jp11 inmusic,az01 rockchip,rk3288`,
+kernel `6.6.119-az01-2025-12-17-rt67` (armv7l, PREEMPT_RT). The jp11 inference from the 2.0.2
+"JP11 upgrade image" is now verified. (The az0x hostname map corroborates: jp11→primego,
+jp07→sc5000, jp08→sc5000m.)
 **Method:** Static analysis of official firmware images. Hardware never touched. Zero risk.
 
 > **⚠ Phase 2 audit corrections (2026-07-14, Fable independent audit — verified against the real 515 MB

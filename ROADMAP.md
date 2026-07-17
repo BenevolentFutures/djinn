@@ -50,11 +50,30 @@ phase below should be agent-drivable and self-validating. The only human-gated s
       mode (official re-flash → fastboot → maskrom), UART lifeline, and the verified-offline vs. boot-gated
       ledger.
 
-## Phase 4 — First flash 🔒 HUMAN-GATED
-- [ ] Operator confirms deck is on stock 5.0.3 (update via official path first if below).
-- [ ] Operator picks a maintenance window (not before a gig).
-- [ ] Flash modded image via the official updater path → confirm **SSH root**.
-- [ ] Read `/proc/device-tree/compatible` → record the real board rev (jp07/08/11).
+## Phase 4 — First flash ✅ DONE (2026-07-17) — ROOT ACHIEVED
+- [x] Deck was on **5.0.1**; dry-run flash of stock 5.0.3 (via on-screen About/Update → **SD**) upgraded it
+      to 5.0.3 and proved the USB-updater path on this deck.
+- [x] Operator picked a safe maintenance window (no gig imminent).
+- [x] **Flashed the modded image → confirmed SSH root** (`root@primego`, uid 0, key auth via the Djinn
+      ed25519 key). sshd `active`; `djinn-reapply.service` active+enabled; `/opt/djinn` + `/data/system/djinn`
+      kit + overlay self-heal unit all present; root `$6$` hash in `/etc/shadow`; `engine.service` active
+      (deck fully functional as a DJ deck). sshd -T confirms our drop-in won:
+      `AuthorizedKeysFile /data/system/djinn/authorized_keys .ssh/authorized_keys`.
+- [x] **Board rev CONFIRMED on-device: jp11** — `/proc/device-tree/compatible` = `inmusic,jp11 inmusic,az01
+      rockchip,rk3288`. Kernel `6.6.119-az01-2025-12-17-rt67` (armv7l, PREEMPT_RT).
+- **Flash-path learning (important):** the on-screen **SD** updater **skips a same-version image**
+      (5.0.3-djinn vs the deck's 5.0.3), so the first mod flash was a silent no-op. The **reliable
+      force-flash is fastboot**: the `‹ Load` + `Load ›` + power combo enters **"Computer update" =
+      fastboot mode**; then `fastboot oem inmusic-unlock-magic-7de5fbc22b8c524e` (unlocks; instant, no data
+      wipe) → `fastboot flash rootfs <raw ext4 rootfs>` → `fastboot reboot`. This writes the rootfs partition
+      directly, ignoring the version check. (Raw rootfs = the decompressed `work/rootfs.ext`, not the AZ01
+      container.) Also fixed a real boot bug found here: djinn-reapply was ordered `Before=sshd` while its
+      script did a blocking `systemctl start sshd` → deadlock stalling sshd ~90s/boot; v2 decouples them.
+- **Bonus finding — Wi-Fi:** the deck's Wi-Fi toggle won't enable. Root cause is a **stock 5.0.3 firmware
+      gap, not our mod**: brcmfmac (BCM4345/6) logs missing `brcm/brcmfmac43455-sdio.inmusic,jp11.bin`
+      (board NVRAM) and `.clm_blob` (regulatory) — `error -2`. Chip firmware + generic `.txt` NVRAM do load
+      and `wlan0` exists with rfkill unblocked, so this is now diagnosable/fixable with our root shell
+      (candidate Phase 5 side-quest). Bluetooth works.
 
 ## Phase 5 — Own the screen + controls (the handoff surface)
 - [ ] Coexist-or-replace strategy for `engine.service`; prove we can draw arbitrary pixels to `/dev/fb0`.

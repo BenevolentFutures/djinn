@@ -217,7 +217,7 @@
       <svg width="150" height="150" viewBox="0 0 150 150">
         <circle cx="75" cy="75" r="64" fill="none" stroke="#161a1e" stroke-width="12"/>
         <circle cx="75" cy="75" r="64" fill="none" stroke="url(#g)" stroke-width="12"
-                stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="134"/>
+                stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="67"/>
         <circle cx="75" cy="75" r="49" fill="none" stroke="#20262c" stroke-width="1"/>
         <defs>
           <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -226,18 +226,18 @@
         </defs>
       </svg>
       <div class="hub">
-        <div class="pct">67%</div>
-        <div class="lbl">Phase 4 · gated</div>
-        <div class="sub">4 / 6 DECKS LOADED</div>
+        <div class="pct">83%</div>
+        <div class="lbl">Phase 5</div>
+        <div class="sub">5 / 6 DECKS LOADED</div>
       </div>
     </div>
   </header>
 
   <!-- WAVEFORM TIMELINE -->
-  <div class="section-h"><h2>Mission Timeline</h2><span class="rule"></span><span class="tag">playhead ▸ P4 · gated</span></div>
+  <div class="section-h"><h2>Mission Timeline</h2><span class="rule"></span><span class="tag">playhead ▸ P5 · screen</span></div>
   <div class="wave">
     <div class="wave-lanes" id="lanes"></div>
-    <div class="playhead" style="left:calc(16px + (100% - 32px)*0.75)"></div>
+    <div class="playhead" style="left:calc(16px + (100% - 32px)*0.917)"></div>
     <div class="wave-axis">
       <span><b>P0</b>Recon</span>
       <span><b>P1</b>Toolchain</span>
@@ -302,15 +302,16 @@
       </ul>
     </div>
 
-    <div class="pad gate">
-      <div class="pad-top"><span class="pad-n">PAD 4</span><span class="pill gate">🔒 Gated</span></div>
+    <div class="pad">
+      <div class="pad-top"><span class="pad-n">PAD 4</span><span class="pill">✔ ROOT</span></div>
       <h3>First Flash</h3>
-      <p class="desc">The one irreversible-ish step. Human-gated — Atin's gigging deck.</p>
+      <p class="desc">Done 2026-07-17 — <b>root SSH achieved</b> on the deck.</p>
       <ul class="checks">
-        <li><span class="bx g">▪</span>Operator confirms deck on stock 5.0.3</li>
-        <li><span class="bx g">▪</span>Non-gig maintenance window chosen</li>
-        <li><span class="bx g">▪</span>Flash via official updater → confirm <b>SSH root</b></li>
-        <li><span class="bx g">▪</span>Read board rev (<span class="mono">jp07/08/11</span>) at root time</li>
+        <li><span class="bx y">✔</span>Flashed v2 via <b>fastboot</b> (‹Load+Load›+power → unlock → flash rootfs)</li>
+        <li><span class="bx y">✔</span><span class="mono">ssh root@primego</span> uid 0, key auth; sshd active</li>
+        <li><span class="bx y">✔</span>Board rev confirmed on-device: <b><span class="mono">jp11</span></b> (rk3288)</li>
+        <li><span class="bx y">✔</span>Persistence kit + <span class="mono">/data</span> self-heal seeded; engine.service up</li>
+        <li><span class="bx a">◐</span>Wi-Fi toggle dead (stock 5.0.3 connman/UI gap, not our mod) — P5 side-quest</li>
       </ul>
     </div>
 
@@ -413,7 +414,7 @@
 
   <footer>
     <span>DJINN · MISSION CONSOLE</span>
-    <span>LAST SYNC · 2026-07-14 · POST-PHASE-3 · P4 GATED (flash)</span>
+    <span>LAST SYNC · 2026-07-14 · POST-PHASE-4 · ROOT ACHIEVED · P5 NEXT</span>
     <span>NO HARDWARE TOUCHED</span>
   </footer>
 
