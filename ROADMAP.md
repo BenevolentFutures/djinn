@@ -25,7 +25,7 @@ phase below should be agent-drivable and self-validating. The only human-gated s
       LOWER rootfs, so it runs on **every boot of our image** and re-applies access after the per-boot overlay
       wipe. Idempotency + never-fail-boot re-verified in a path-rewritten sandbox (3× → exit 0, single root
       shadow line).
-- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `13cba275…a0276`); digests OK; **round-trip proven**
+- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `6bd82972…4837d`); digests OK; **round-trip proven**
       (re-carve from the modded image → every change survives). One-command build: `tools/build_djinn_image.py`;
       independent check: `tools/validate_djinn_image.py`.
 - [ ] ⚠️ **Post-update self-heal — UNVERIFIED, likely ineffective** (P2 review 2026-07-14): the `/data` kit
@@ -69,11 +69,18 @@ phase below should be agent-drivable and self-validating. The only human-gated s
       directly, ignoring the version check. (Raw rootfs = the decompressed `work/rootfs.ext`, not the AZ01
       container.) Also fixed a real boot bug found here: djinn-reapply was ordered `Before=sshd` while its
       script did a blocking `systemctl start sshd` → deadlock stalling sshd ~90s/boot; v2 decouples them.
-- **Bonus finding — Wi-Fi:** the deck's Wi-Fi toggle won't enable. Root cause is a **stock 5.0.3 firmware
-      gap, not our mod**: brcmfmac (BCM4345/6) logs missing `brcm/brcmfmac43455-sdio.inmusic,jp11.bin`
-      (board NVRAM) and `.clm_blob` (regulatory) — `error -2`. Chip firmware + generic `.txt` NVRAM do load
-      and `wlan0` exists with rfkill unblocked, so this is now diagnosable/fixable with our root shell
-      (candidate Phase 5 side-quest). Bluetooth works.
+- **Wi-Fi regression — CAUSED BY OUR MOD, root-caused + fixed in v3 (2026-07-17):** the deck's Wi-Fi toggle
+      went dead after our flash. Root cause (boot journal): **`djinn-reapply.service` ran `systemctl
+      daemon-reload` (and `systemctl enable sshd`, which reloads again) early in boot; a daemon-reload
+      mid-boot DROPS queued start jobs that haven't run yet, and `connman` (ordered late: After dbus /
+      network-pre / sysusers) was still pending → its job was deleted → no network manager → dead Wi-Fi.**
+      Every other service started; connman alone was the casualty (sshd survived only because reapply
+      explicitly re-started it). Confirmed: connman is enabled+coldplugged but `inactive (dead)` with zero
+      journal entries; `systemctl start connman` brings it up and Wi-Fi scans (45 networks). The earlier
+      "stock firmware gap" call was WRONG — the missing brcmfmac board-NVRAM/clm_blob are non-fatal (driver
+      falls back to the generic `.txt`; chip firmware loads fine). **v3 fix:** reapply no longer does any
+      `daemon-reload`/`enable` — just non-blocking `start` of sshd + connman (no reload → no dropped jobs).
+      sha256 `6bd82972…4837d`.
 
 ## Phase 5 — Own the screen + controls (the handoff surface)
 - [ ] Coexist-or-replace strategy for `engine.service`; prove we can draw arbitrary pixels to `/dev/fb0`.

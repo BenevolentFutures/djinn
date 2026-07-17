@@ -113,13 +113,19 @@ if [ -s "$DJINN_DATA/authorized_keys" ]; then
   fi
 fi
 
-# --- 3. Make sure sshd is enabled + running now --------------------------
-# Use --no-block for the start: this script may itself be ordered around sshd,
-# and a blocking `systemctl start sshd` from within such a unit deadlocks the
-# boot (each waits on the other). --no-block enqueues the job and returns.
-systemctl daemon-reload 2>/dev/null || true
-systemctl enable sshd.service 2>/dev/null || true
+# --- 3. Nudge the services we care about (NO daemon-reload!) --------------
+# CRITICAL: do NOT run `systemctl daemon-reload` or `systemctl enable` here.
+# This hook runs early in boot, and a daemon-reload mid-boot DROPS start jobs
+# that systemd has queued but not yet run — which silently killed connman
+# (and therefore Wi-Fi) on every boot: connman is ordered late (After dbus /
+# network-pre / sysusers), so its job was still pending when our reload hit,
+# and the reload deleted it. sshd only survived because we explicitly started
+# it afterward. Fix: no reload; sshd is already enabled via its baked
+# multi-user.target.wants symlink (coldplugged) and starts on its own. We just
+# nudge sshd + connman with a non-blocking start (respects their ordering) as
+# belt-and-suspenders — no reload, so no queued job is ever dropped.
 systemctl start --no-block sshd.service 2>/dev/null || true
+systemctl start --no-block connman.service 2>/dev/null || true
 
 log "re-apply complete"
 exit 0

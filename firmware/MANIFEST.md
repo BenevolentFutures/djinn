@@ -12,7 +12,7 @@ Stock images are **not committed** (large, proprietary). Re-fetch from the URLs 
 
 | File | Version | Format | sha256 | Provenance |
 |------|---------|--------|--------|------------|
-| `PRIMEGO-5.0.3-djinn.img` | 5.0.3 (modded) | AZ01 v2, unsigned | `13cba275cefce3af112accf35ed47e062020aaecaf373522415cca38bd7a0276` | Modded from `PRIMEGO-5.0.3.img` by **Djinn Phase 2** (2026-07-14): enables sshd, injects the Djinn ed25519 key, sets a root password, installs the `/data` persistence kit. |
+| `PRIMEGO-5.0.3-djinn.img` | 5.0.3 (modded) | AZ01 v2, unsigned | `6bd82972c68a387a8f64b734ba0162189d0eea093251fb889445016bf0c4837d` | Modded from `PRIMEGO-5.0.3.img` by **Djinn Phase 2** (2026-07-14): enables sshd, injects the Djinn ed25519 key, sets a root password, installs the `/data` persistence kit. |
 
 The modded image is **regenerable** in one command:
 `python3 tools/build_djinn_image.py --root-hash-file <hash>` (carve → `debugfs` edits → `e2fsck` → `xz` →
