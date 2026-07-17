@@ -214,7 +214,7 @@ I tried to close the loop fully on-device by capturing our own output digitally 
 Result: **the capture PCM is a 2-channel external input, not an internal master loopback.** At 2ch the
 first `Read` returns EIO (no clock/DMA — the capture DAI isn't routed/powered; DAPM shows only the output
 `Line Out` widget). So there is **no on-device electrical loopback** to validate playback acoustically.
-This is a Tower-2 *recording*-feature detail (external mic/aux capture needs the codec capture route
+This is a Hathor *recording*-feature detail (external mic/aux capture needs the codec capture route
 enabled), not a blocker for the player's output path. `caprec` is kept as documentation of the finding.
 
 ---

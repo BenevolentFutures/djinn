@@ -74,7 +74,7 @@ Message conventions observed on the bus:
 > **Pad note = f(bank, pad-position) ONLY — pad mode does not change it.** Verified: pad 1 emits note 15
 > identically in Hot Cue, Loop, and Roll modes; the mode is purely Engine-side interpretation. **Bank** is a
 > simple 2-state toggle (each press = note 14, flips A↔B; no third bank, so a double-press just toggles
-> twice). To interpret a pad press, a tower must track the current **bank** but can ignore the pad **mode**.
+> twice). To interpret a pad press, the Mac brain must track the current **bank** but can ignore the pad **mode**.
 | **Hot Cue** (pad mode) | 2 / 3 | Button | Note **11** | momentary | ✓ snoop (left) |
 | **Loop** (pad mode) | 2 / 3 | Button | Note **12** | momentary | ✓ snoop (left) |
 | **Roll** (pad mode) | 2 / 3 | Button | Note **13** | momentary | ✓ snoop (left) |
@@ -148,7 +148,7 @@ The operator's intel flagged five controls that a djay-Pro-style map treats as o
 Assign 1, FX Assign 2 appear unmappable; Mic 1/2 map but don't auto-select). **On the internal bus,
 all five send clean momentary MIDI** — nothing is silent at the hardware layer. Their "unmappable"
 status is an Engine/USB-MIDI-export-layer filter, not the hardware. **All five are fully usable by our
-own towers.**
+own downstream projects.**
 
 | Control | Message | Notes |
 |---|---|---|
@@ -162,7 +162,7 @@ own towers.**
 
 ## Bonus: LED / feedback output protocol (from `JP11_Controller_Device.qml`)
 
-The surface is **bidirectional** — the towers can drive the button/pad LEDs by sending messages *to*
+The surface is **bidirectional** — the Mac brain can drive the button/pad LEDs by sending messages *to*
 client 16:0. From Engine's device file:
 
 - **Simple (single-color) LEDs** — Note On `(channel, index, value)` to light, Note Off to clear.

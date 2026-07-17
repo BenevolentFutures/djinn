@@ -76,7 +76,7 @@ principles above) — everything short of physically flashing the deck, you own 
 
 `STATUS.html` (repo root) is the **canonical at-a-glance mission console** — a Denon-Prime-deck-styled map
 of every phase (done / active / gated / queued), the substrate facts, the toolchain, the risk levels, and
-the downstream towers. **Keep it current: update it at every phase boundary** — whenever a pad flips state,
+the downstream projects. **Keep it current: update it at every phase boundary** — whenever a pad flips state,
 the jog-wheel percentage moves, the image sha256 changes, or a risk level shifts. It *summarizes* the source
 docs (`ROADMAP.md`, `research/CHECKPOINT-*.html`, `firmware/MANIFEST.md`); don't let it drift from them.
 Open it with `open STATUS.html`.
