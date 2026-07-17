@@ -4,15 +4,17 @@
 
 Djinn is the **break-in**. We take total, root-level ownership of a Denon Prime Go — an ARM/Linux DJ
 console — and turn it into ground we fully own. The conquest itself is the deliverable of *this*
-project. On top of the owned vessel, two towers get built:
+project. On top of the owned vessel, two projects get built:
 
-- **Tower 1 — the esoteric instrument.** The Prime Go stops being a DJ deck and becomes a strange,
-  deeply personality-full physical programming interface: jog wheels, pads, and the 7" touchscreen as a
-  bespoke ritual control surface (the grown-up form of "use its controls to drive Claude Code").
-- **Tower 2 — the all-in DJ player.** Our own DJ application, from scratch, running natively on hardware
+- **Sekhem — the esoteric instrument.** *Sekhem* is the family: physical control over the machine. Its
+  first instance, **Sekhem Prime**, runs on the Prime Go — the deck stops being a DJ console and becomes
+  a strange, deeply personality-full physical programming interface: jog wheels, pads, and the 7"
+  touchscreen as a bespoke ritual control surface (the grown-up form of "use its controls to drive
+  Claude Code").
+- **Hathor — the all-in DJ player.** Our own DJ application, from scratch, running natively on hardware
   we own top to bottom (kin to Acetate / Ra — but on the metal).
 
-Djinn does not build the towers. Djinn takes the ground, hands up a clean, documented, **agent-drivable**
+Djinn does not build these. Djinn takes the ground, hands up a clean, documented, **agent-drivable**
 foundation — root, a custom-firmware pipeline, screen control, control-surface I/O — and gets out of the
 way.
 

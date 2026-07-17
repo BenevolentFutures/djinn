@@ -3,10 +3,10 @@
 ## What this is
 
 Djinn takes **total root ownership of a Denon Prime Go** and turns it into a documented, agent-drivable
-foundation for two downstream projects: **Tower 1** (an esoteric, personality-full physical programming
-interface) and **Tower 2** (a from-scratch all-in DJ player running on the metal). This repo is the
-**break-in and the base only** — it does not build the towers. Read `README.md` and
-`research/PHASE1-FINDINGS.md` first.
+foundation for two downstream projects: **Sekhem** (an esoteric, personality-full physical programming
+interface — physical control over the machine; its Prime-Go instance is **Sekhem Prime**) and **Hathor**
+(a from-scratch all-in DJ player running on the metal). This repo is the **break-in and the base only** —
+it does not build either. Read `README.md` and `research/PHASE1-FINDINGS.md` first.
 
 ## Operating principles
 
@@ -30,7 +30,7 @@ interface) and **Tower 2** (a from-scratch all-in DJ player running on the metal
 - **Target = modded 5.0.3** (latest; no downgrade). `AZ01` container format fully decoded in the findings
   doc. Fallback = 3.4.0 (last old-FIT format, community-proven).
 - SoC = Rockchip → `rkdeveloptool` maskrom recovery (installed). Nearly unbrickable.
-- **Tower-1 seam:** `engine.service` runs `/usr/Engine/Scripts/runengine`, a **Qt 6.7.2 app on eglfs
+- **Sekhem seam:** `engine.service` runs `/usr/Engine/Scripts/runengine`, a **Qt 6.7.2 app on eglfs
   (DRM/KMS)** — `/dev/fb0` is legacy fbdev, writable once Engine is stopped; controls arrive as internal
   MIDI. Screen ownership + touch input PROVEN on-device 2026-07-17 (`research/PHASE5-substrate.md`,
   `deck/`). Mask/replace it to own the screen + read the controls.

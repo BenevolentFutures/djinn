@@ -1,8 +1,8 @@
-# Tower 2 :: Audio — the make-or-break hardware spike
+# Hathor :: Audio — the make-or-break hardware spike
 
 **Date:** 2026-07-17 · verified live on the rooted deck (`root@primego.local`, Ethernet Link,
 link-local on the Mac's `en11`). Every claim below is backed by a command run on the deck. This is the
-audio feasibility spike for **Tower 2** (a from-scratch, all-in DJ player running on the metal), owning
+audio feasibility spike for **Hathor** (a from-scratch, all-in DJ player running on the metal), owning
 the single biggest risk: **can this deck produce audio under our control, and can it do real-time DJ DSP?**
 
 ---
@@ -23,7 +23,7 @@ the single biggest risk: **can this deck produce audio under our control, and ca
   optimization, not a gate). The one engineering discipline: zero allocation in the audio callback so the
   Go GC never runs in the RT path — already demonstrated by the clean 2.9 ms run.
 - **Architectural must-know:** when we own the codec (Engine stopped), the **Headphone/Cue output level is
-  software** — the physical Phones knob is MIDI CC13 that only *Engine* applies, so it's inert. Tower 2
+  software** — the physical Phones knob is MIDI CC13 that only *Engine* applies, so it's inert. Hathor
   must implement its own monitoring gain in code (output level = sample amplitude). Master/Booth level
   *is* analog pots. Channel map (by ear): **ch0/ch1 = Headphone/Cue L/R (confirmed)**, ch2/ch3 =
   Master/Booth (inferred). No codec unmute needed after Engine stop — routing stays live.
@@ -259,18 +259,18 @@ Build: `CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -o <name> ./cmd/<na
 
 ---
 
-## 9. For the Tower 2 :: Architecture surface
+## 9. For the Hathor :: Architecture surface
 
 Your audio engine is **green-lit on Go**. Design assumptions you can bank on:
 
 1. Output device = JP11 codec, **4ch S32_LE 44100 interleaved**, exclusive (Engine-stop takeover, same
-   model as the display). No mixing with Engine — Tower 2 *replaces* it.
+   model as the display). No mixing with Engine — Hathor *replaces* it.
 2. Budget: **one RT audio goroutine, 128–256-frame buffer (2.9–5.8 ms), zero-alloc**; DSP + decode on the
    other 3 cores. The full 2-deck DSP load is a few % of one core — spend the headroom on features
    (stems, FX, more decks), not on fighting for real-time.
 3. No external audio deps required to ship; NEON-C is a later optimization behind an interface.
 4. **Implement monitoring gain in software.** With Engine stopped, the Headphone/Cue level knob is inert
-   (it's MIDI CC13 that only Engine applies) — Tower 2 owns the Cue level as sample amplitude. Master/
+   (it's MIDI CC13 that only Engine applies) — Hathor owns the Cue level as sample amplitude. Master/
    Booth level is analog pots. Channel map: **ch0/1 = Headphone/Cue L/R (confirmed)**, ch2/3 = Master/
    Booth (inferred; confirm by patching those outs).
 5. Coordinate the deck: audio and the display share the same Engine-stop takeover. Two surfaces cycling

@@ -40,7 +40,7 @@ jp07→sc5000, jp08→sc5000m.)
   `Restart=on-failure`, `WantedBy=multi-user.target`. The Engine app is **Qt 6.7.2 on eglfs (DRM/KMS +
   GBM), not Qt5/linuxfb** (corrected 2026-07-17 on-device — see `PHASE5-substrate.md`); `/dev/fb0` is
   legacy fbdev emulation, writable once Engine is stopped. Physical controls reach it as **internal
-  MIDI**. This unit is the screen-takeover seam (Tower 1).
+  MIDI**. This unit is the screen-takeover seam (Sekhem).
 - **Hardware shell:** `serial-getty@ttyS2.service` present → **UART console on ttyS2** via solder pads
   (login prompt; no autologin drop-in). Recovery lifeline.
 - **On-device update cache:** `/media/az01-internal/az01-update.img` (+ /etc, /var overlays redirect

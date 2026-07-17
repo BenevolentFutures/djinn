@@ -97,7 +97,7 @@ Full substrate + methodology: `research/PHASE5-substrate.md`. Deck-side code: `d
       `research/PHASE5-midi-map.md`; source QML mirror: `research/engine-jp11-assignments/`.
 - [x] **Transport: deck daemon → Mac over the Ethernet Link — PROVEN on hardware (2026-07-17).** Generic
       deck device server (`deck/cmd/deckserver`, "rich dumb terminal": renders a Mac-pushed button layout,
-      streams taps back) → a Mac brain over newline-JSON/TCP. First artifact is **Tower 1 = Sekhem_Prime**
+      streams taps back) → a Mac brain over newline-JSON/TCP. First artifact is **Sekhem Prime** (`Sekhem_Prime`)
       (own repo): the deck touchscreen **switches the c11 workspace** — live grid rendered on the deck,
       physical taps fire `c11 select-workspace` (webcam-confirmed). Composite USB HID+CDC gadget later
       (kernel support confirmed). Runtime note: the Mac daemon must live in a **c11 pane** (c11 CLI is
@@ -107,7 +107,7 @@ Full substrate + methodology: `research/PHASE5-substrate.md`. Deck-side code: `d
       the headphones**. Same Engine-stop takeover as the screen. Codec = 4ch S32_LE @ 44100; **ch0/ch1 =
       Headphone/Cue L/R** (confirmed), ch2/ch3 = Master/Booth (inferred). Output level is software (set by
       sample amplitude; the Phones knob is an inert MIDI CC when Engine's stopped). Details in the substrate doc.
-- [ ] Package a clean, documented API/base layer → **hand off to Tower 1 and Tower 2.**
+- [ ] Package a clean, documented API/base layer → **hand off to Sekhem and Hathor.**
 
 ---
 ### Open decisions
