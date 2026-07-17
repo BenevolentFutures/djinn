@@ -315,14 +315,14 @@
       </ul>
     </div>
 
-    <div class="pad future">
-      <div class="pad-top"><span class="pad-n">PAD 5</span><span class="pill future">Queued</span></div>
+    <div class="pad active">
+      <div class="pad-top"><span class="pad-n">PAD 5</span><span class="pill active">Active</span></div>
       <h3>Screen &amp; Controls</h3>
       <p class="desc">Own the framebuffer + the control bus, then hand off to the towers.</p>
       <ul class="checks">
-        <li><span class="bx n">▫</span>Coexist / replace <span class="mono">engine.service</span> on <span class="mono">/dev/fb0</span></li>
-        <li><span class="bx n">▫</span>Tap the internal MIDI bus → every control</li>
-        <li><span class="bx n">▫</span>Package a clean base layer → Towers</li>
+        <li><span class="bx y">✔</span>Own <span class="mono">/dev/fb0</span> (800×1280 BGRX, 90° CW) + read touch (ILI2117) — webcam-validated</li>
+        <li><span class="bx y">✔</span>Full MIDI control map — every control → ch + note/CC + behavior (<span class="mono">PHASE5-midi-map.md</span>); all 5 "special" controls emit</li>
+        <li><span class="bx n">·</span>Package a clean base layer → Towers</li>
       </ul>
     </div>
 

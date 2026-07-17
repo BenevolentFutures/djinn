@@ -90,8 +90,11 @@ Full substrate + methodology: `research/PHASE5-substrate.md`. Deck-side code: `d
       Rotation validated **autonomously via the C920 webcam** ("DJINN" read upright). `deck/fb` + `cmd/{fbtest,orient}`.
 - [x] **Read the touchscreen (2026-07-17).** `/dev/input/event0` (ILI2117), raw 0–2048, mapped to landscape
       coords (`fb.MapTouch`); finger-paint demo tracked the finger, webcam-confirmed. `cmd/{touchcal,touchpaint}`.
-- [ ] Tap the internal MIDI bus (`hw:0,0,0` "PRIME GO Control Surface", seq 16:0) → read every physical
-      control. Snoop as a parallel ALSA-seq subscriber (no need to stop Engine).
+- [x] **Tap the internal MIDI bus (2026-07-17).** Snooped seq 16:0 as a parallel ALSA subscriber (Engine
+      undisturbed) → **complete control map**: every jog/pad/fader/knob/button → channel + note/CC + value
+      behavior. Cross-verified against Engine's own `JP11_Controller_Assignments.qml` pulled off the deck.
+      All 5 "special" controls (FX On, FX Assign 1/2, Mic 1/2) confirmed emitting. Full map:
+      `research/PHASE5-midi-map.md`; source QML mirror: `research/engine-jp11-assignments/`.
 - [ ] Transport: deck daemon → Mac keystroke injector over the Ethernet Link (MVP); composite USB
       HID+CDC gadget later (kernel support confirmed). → the **vibe-coding input surface** (first artifact).
 - [ ] Package a clean, documented API/base layer → **hand off to Tower 1 and Tower 2.**

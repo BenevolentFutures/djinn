@@ -20,3 +20,6 @@ __pycache__/
 # compiled bridge binaries
 deck/mac/djinn-injector
 djinn-bridge
+
+# Proprietary extracted Denon/Engine firmware content — provenance documented, not committed
+research/engine-jp11-assignments/
