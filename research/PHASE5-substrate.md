@@ -70,8 +70,24 @@ Proven with `deck/cmd/{probe,fbtest,orient,touchcal,touchpaint}` + the `deck/fb`
 - **Native format Engine streams:** `S32_LE`, **4 channels**, **44100 Hz**, period 512 / buffer 1024,
   `RW_INTERLEAVED`. Match this to write.
 - **No ALSA userland on device** (`aplay`/`amixer`/`speaker-test`/`sox`/tinyalsa all absent; `libasound.so.2`
-  *is* present at `/usr/lib`). → play path = a **static Go PCM writer** (raw ALSA ioctl, mirrors `deck/`),
-  or link libasound. Mixer/codec routing (unmute Master when Engine isn't driving) still to be checked.
+  *is* present at `/usr/lib`). → play path = a **static Go PCM writer**.
+
+### PROVEN — audio out from our own code (2026-07-17)
+
+`deck/cmd/tone` — a **pure-Go ALSA player** (vendors `github.com/yobert/alsa`, no cgo; raw `SNDRV_PCM`
+ioctls) — played a sine tone out the codec, **heard live on the headphones**. So we own the audio path
+end to end, the same takeover model as the screen: `systemctl stop engine.service` → open `pcmC1D0p` →
+write frames → restart Engine. Build: `CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build ./cmd/tone`.
+
+- **Channel map** (4-ch codec, driven one channel at a time and identified by ear):
+  - **ch0 → Headphone/Cue LEFT**, **ch1 → Headphone/Cue RIGHT** (confirmed).
+  - **ch2 / ch3 → Master/Booth L/R** (inferred — silent on headphones; confirm when those outs are patched).
+  - (Headphone 1/4" and 1/8" jacks are the same output wired in parallel.)
+- **Level is software, not analog.** With Engine stopped the physical Phones/level knob is inert (it's
+  MIDI CC13 that *Engine* reads and applies as digital gain). When we own the codec, **output level =
+  our sample amplitude** — set it in code. (Master/Booth/Mic/Aux knobs are the true analog pots.)
+- No codec unmute was needed after the Engine stop — the routing stayed live; a raw PCM write was
+  immediately audible.
 
 ## Transport (both confirmed available)
 
