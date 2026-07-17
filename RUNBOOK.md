@@ -31,6 +31,35 @@ be needed for a rootfs-only mod.
 
 ---
 
+## 1a. Phase 4 execution plan (agreed with operator, 2026-07-16)
+
+Decisions that shape how we drive this specific flash:
+
+- **No user data at risk.** The Prime Go exposes no user-accessible internal storage; music rides on
+  SD/USB. Our flash writes only the rootfs and leaves `/data` (Engine DB/settings) untouched. → **No
+  backup step required.**
+- **No UART adapter; deck will not be opened.** → The `ttyS2` serial console (§5) is **not available**
+  this run. **Re-flashing over USB is therefore the SOLE recovery *and* diagnosis lever.** Every fallback
+  rung in §3 collapses to "re-flash via USB." Consequence: we must be able to drive the flash reliably
+  before committing the mod — hence the dry run below. If the mod boots but SSH never comes up and a
+  re-flash of a corrected image still fails, we are out of in-place options and fall back to bone-stock.
+- **Dry-run the mechanism first (stock-over-stock).** Before flashing the mod, flash **stock
+  `PRIMEGO-5.0.3.img` over the deck's existing stock 5.0.3** (zero net change to the deck). This proves
+  the USB-updater path works on *this* deck and, critically, reveals whether the on-screen updater
+  **refuses a same-version flash** → whether the forced combo (`‹ Load` + `Load ›` + power) is the real
+  entry we'll use for the mod. Cost: one extra ~10-min flash cycle. Benefit: isolates "does the flash
+  work" from "does the mod work" — essential given re-flash is our only lever.
+- **Keep a stock-rollback stick in hand** throughout (the same stick re-copied, or a second stick).
+- **SSH validation over Ethernet.** Deck on the same router via the **Ethernet Link port** → IP from the
+  router's client list or the deck's **Settings → Network** screen. ✅ Verified offline: stock
+  `iptables`/`ip6tables` rules are 0-byte (empty ruleset → default ACCEPT, **nothing blocks port 22**);
+  sshd binds all interfaces. So once it boots, `ssh -i … root@<ip>` should land directly.
+
+**Execution order:** stage stock stick → dry-run flash (learn same-version behavior) → stage mod →
+flash mod → validate SSH over Ethernet → read board rev. Rollback at any point = re-flash stock.
+
+---
+
 ## 1. What is staged (the known-good restore)
 
 | Artifact | sha256 | Role |
