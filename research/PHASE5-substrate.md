@@ -61,6 +61,18 @@ Proven with `deck/cmd/{probe,fbtest,orient,touchcal,touchpaint}` + the `deck/fb`
   clients 129 (In) / 130 (Out). ALSA seq allows a **parallel subscriber**, so the full control map can be
   snooped without stopping Engine. (Next task: press each jog/pad/fader → log CC/note map.)
 
+## Audio (located, not critical path — recon 2026-07-17)
+
+- **Codec:** card **1 "JP11"** (`inmusic,jp11-audio-codec`). Playback = `/dev/snd/pcmC1D0p`, capture =
+  `pcmC1D0c`. (Card 0 is the USB control-surface / MIDI, not audio.)
+- **Engine owns it exclusively.** `pcm0p` is `state: RUNNING`, `owner_pid` = Engine (1764) → audio is an
+  **Engine-stop takeover**, same model as `/dev/fb0`. No sharing while Engine runs.
+- **Native format Engine streams:** `S32_LE`, **4 channels**, **44100 Hz**, period 512 / buffer 1024,
+  `RW_INTERLEAVED`. Match this to write.
+- **No ALSA userland on device** (`aplay`/`amixer`/`speaker-test`/`sox`/tinyalsa all absent; `libasound.so.2`
+  *is* present at `/usr/lib`). → play path = a **static Go PCM writer** (raw ALSA ioctl, mirrors `deck/`),
+  or link libasound. Mixer/codec routing (unmute Master when Engine isn't driving) still to be checked.
+
 ## Transport (both confirmed available)
 
 - **Ethernet Link port** — `eth0`, link-local, direct to the Mac. Working now; a TCP/WebSocket bridge to a
