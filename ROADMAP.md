@@ -95,8 +95,13 @@ Full substrate + methodology: `research/PHASE5-substrate.md`. Deck-side code: `d
       behavior. Cross-verified against Engine's own `JP11_Controller_Assignments.qml` pulled off the deck.
       All 5 "special" controls (FX On, FX Assign 1/2, Mic 1/2) confirmed emitting. Full map:
       `research/PHASE5-midi-map.md`; source QML mirror: `research/engine-jp11-assignments/`.
-- [ ] Transport: deck daemon → Mac keystroke injector over the Ethernet Link (MVP); composite USB
-      HID+CDC gadget later (kernel support confirmed). → the **vibe-coding input surface** (first artifact).
+- [x] **Transport: deck daemon → Mac over the Ethernet Link — PROVEN on hardware (2026-07-17).** Generic
+      deck device server (`deck/cmd/deckserver`, "rich dumb terminal": renders a Mac-pushed button layout,
+      streams taps back) → a Mac brain over newline-JSON/TCP. First artifact is **Tower 1 = Sekhem_Prime**
+      (own repo): the deck touchscreen **switches the c11 workspace** — live grid rendered on the deck,
+      physical taps fire `c11 select-workspace` (webcam-confirmed). Composite USB HID+CDC gadget later
+      (kernel support confirmed). Runtime note: the Mac daemon must live in a **c11 pane** (c11 CLI is
+      session-scoped; LaunchAgent/orphan lose access).
 - [ ] Package a clean, documented API/base layer → **hand off to Tower 1 and Tower 2.**
 
 ---
