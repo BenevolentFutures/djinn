@@ -25,7 +25,7 @@ phase below should be agent-drivable and self-validating. The only human-gated s
       LOWER rootfs, so it runs on **every boot of our image** and re-applies access after the per-boot overlay
       wipe. Idempotency + never-fail-boot re-verified in a path-rewritten sandbox (3× → exit 0, single root
       shadow line).
-- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `b0ced685…e206d`); digests OK; **round-trip proven**
+- [x] Produce `firmware/PRIMEGO-5.0.3-djinn.img` (sha256 `13cba275…a0276`); digests OK; **round-trip proven**
       (re-carve from the modded image → every change survives). One-command build: `tools/build_djinn_image.py`;
       independent check: `tools/validate_djinn_image.py`.
 - [ ] ⚠️ **Post-update self-heal — UNVERIFIED, likely ineffective** (P2 review 2026-07-14): the `/data` kit

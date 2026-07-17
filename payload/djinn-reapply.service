@@ -3,11 +3,17 @@ Description=Djinn access re-apply (idempotent; seeds /data + restores root/SSH)
 DefaultDependencies=no
 # Run after the writable overlays are mounted (etc.mount/var.mount pull in
 # overlayfs-setup.service, which performs the boot-wipe of shadow/passwd/ssh),
-# and after /data is available. Re-apply BEFORE sshd starts.
+# and after /data is available.
+#
+# NOTE: intentionally NOT ordered Before=sshd or Wants=sshd. sshd is enabled
+# independently (its own multi-user.target.wants symlink) and must start on its
+# own schedule. Ordering this Before=sshd while the script also calls
+# `systemctl start sshd` created a startup deadlock (reapply waits on sshd; sshd
+# waits on reapply) that stalled sshd ~90s every boot. First-boot SSH does not
+# need reapply anyway: the key + drop-in + shadow hash are all baked into the
+# rootfs, so sshd authenticates from baked files regardless of reapply timing.
 RequiresMountsFor=/data /etc /var
 After=etc.mount var.mount data.mount local-fs.target
-Before=sshd.service
-Wants=sshd.service
 Conflicts=shutdown.target
 
 [Service]

@@ -65,7 +65,7 @@ flash mod → validate SSH over Ethernet → read board rev. Rollback at any poi
 | Artifact | sha256 | Role |
 |---|---|---|
 | `firmware/PRIMEGO-5.0.3.img` (stock) | `c1e58d669e130443e2ceb5c38f1d8bd4c8879f4db15c433f63babfd9fc99a5a1` | ✅ **Rollback image** — flash this to return to bone-stock 5.0.3. |
-| `firmware/PRIMEGO-5.0.3-djinn.img` (modded) | `b0ced6857b7f859787eb84bd252824f1af19a5ffe118cf8fc346b19c4e6e206d` | The image we flash in Phase 4. |
+| `firmware/PRIMEGO-5.0.3-djinn.img` (modded) | `13cba275cefce3af112accf35ed47e062020aaecaf373522415cca38bd7a0276` | The image we flash in Phase 4. |
 | `firmware/PRIMEGO-3.4.0.img` (fallback) | `a14c6a80f5bd1c9c653bbca9f7f0a08266f7042f89b4b0aed531e6ecf7417813` | Older FIT-format stock, community-proven; deeper fallback only. |
 
 Re-verify any of these before use:

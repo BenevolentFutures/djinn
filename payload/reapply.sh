@@ -62,8 +62,6 @@ Description=Djinn access re-apply (from /data; survives official updates)
 DefaultDependencies=no
 RequiresMountsFor=/data /etc /var
 After=etc.mount var.mount data.mount local-fs.target
-Before=sshd.service
-Wants=sshd.service
 Conflicts=shutdown.target
 
 [Service]
@@ -116,9 +114,12 @@ if [ -s "$DJINN_DATA/authorized_keys" ]; then
 fi
 
 # --- 3. Make sure sshd is enabled + running now --------------------------
+# Use --no-block for the start: this script may itself be ordered around sshd,
+# and a blocking `systemctl start sshd` from within such a unit deadlocks the
+# boot (each waits on the other). --no-block enqueues the job and returns.
 systemctl daemon-reload 2>/dev/null || true
 systemctl enable sshd.service 2>/dev/null || true
-systemctl start sshd.service 2>/dev/null || true
+systemctl start --no-block sshd.service 2>/dev/null || true
 
 log "re-apply complete"
 exit 0
