@@ -30,8 +30,10 @@ interface) and **Tower 2** (a from-scratch all-in DJ player running on the metal
 - **Target = modded 5.0.3** (latest; no downgrade). `AZ01` container format fully decoded in the findings
   doc. Fallback = 3.4.0 (last old-FIT format, community-proven).
 - SoC = Rockchip → `rkdeveloptool` maskrom recovery (installed). Nearly unbrickable.
-- **Tower-1 seam:** `engine.service` runs `/usr/Engine/Scripts/runengine`, a Qt5 app drawing to
-  `/dev/fb0`; controls arrive as internal MIDI. Mask/replace it to own the screen + read the controls.
+- **Tower-1 seam:** `engine.service` runs `/usr/Engine/Scripts/runengine`, a **Qt 6.7.2 app on eglfs
+  (DRM/KMS)** — `/dev/fb0` is legacy fbdev, writable once Engine is stopped; controls arrive as internal
+  MIDI. Screen ownership + touch input PROVEN on-device 2026-07-17 (`research/PHASE5-substrate.md`,
+  `deck/`). Mask/replace it to own the screen + read the controls.
 - **Recovery shell:** UART serial console on `ttyS2` (solder pads).
 - Get a shell via: repack rootfs with our SSH authorized_keys + sshd-at-boot, flash official updater path.
 
@@ -39,6 +41,36 @@ interface) and **Tower 2** (a from-scratch all-in DJ player running on the metal
 
 `u-boot-tools`, `dtc`, `binwalk`, `e2fsprogs` (debugfs at `/opt/homebrew/opt/e2fsprogs/sbin/debugfs`),
 `xz`, `fastboot`, `rkdeveloptool`.
+
+## Webcam validation (eyes on the deck)
+
+A **Logitech HD Pro Webcam C920** is aimed at the Prime Go's screen so an agent can *see* the physical
+UI and validate work loopily. Check it's present, then grab a frame:
+
+```bash
+# Confirm the C920 is attached and find its avfoundation index (expect "[1] HD Pro Webcam C920")
+ffmpeg -f avfoundation -list_devices true -i "" 2>&1 | grep -i webcam
+
+# Capture one frame; read the JPG to see the deck screen + controls
+ffmpeg -y -f avfoundation -video_size 1920x1080 -i "1" -frames:v 1 /tmp/deck.jpg
+```
+
+Index is usually `1` but is **not fixed** — re-run the list if the capture fails. Ambient light can blow
+out the right side; drop exposure via UVC controls if the screen text washes out.
+
+It's **highly likely the rig is still set up like this**, but there's some chance the desk got rearranged
+or the camera nudged — if the frame isn't looking at the deck screen, say so rather than guessing.
+
+**Expectation:** as soon as you get going in any real programming session on this project, use the webcam
+setup to *validate the work you've done* — close your own loop, eyes on the physical result, maximize
+autonomous capability.
+
+## Autonomy posture
+
+This is Atin's **personal** project — **be highly autonomous.** Push ahead as far as you can, make the best
+call you can with the information you have, auto-merge, keep moving. Don't stall for permission on things
+you can reason through and validate yourself. The one hard stop remains the **flash gate** (see the operating
+principles above) — everything short of physically flashing the deck, you own end to end.
 
 ## The living status map
 

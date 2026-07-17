@@ -37,9 +37,10 @@ jp07→sc5000, jp08→sc5000m.)
   **cert-authority CA** line; drop-in `10-az0x.conf` sets `PermitRootLogin prohibit-password` +
   `PasswordAuthentication no` (our injected **key** works; password-over-SSH does not).
 - **Screen owner:** `engine.service` → `ExecStart=/usr/Engine/Scripts/runengine`, `Type=forking`,
-  `Restart=on-failure`, `WantedBy=multi-user.target`. The Engine app is **Qt5 rendering straight to
-  /dev/fb0** (no X, no Wayland). Physical controls reach it as **internal MIDI**. This unit is the
-  screen-takeover seam (Tower 1).
+  `Restart=on-failure`, `WantedBy=multi-user.target`. The Engine app is **Qt 6.7.2 on eglfs (DRM/KMS +
+  GBM), not Qt5/linuxfb** (corrected 2026-07-17 on-device — see `PHASE5-substrate.md`); `/dev/fb0` is
+  legacy fbdev emulation, writable once Engine is stopped. Physical controls reach it as **internal
+  MIDI**. This unit is the screen-takeover seam (Tower 1).
 - **Hardware shell:** `serial-getty@ttyS2.service` present → **UART console on ttyS2** via solder pads
   (login prompt; no autologin drop-in). Recovery lifeline.
 - **On-device update cache:** `/media/az01-internal/az01-update.img` (+ /etc, /var overlays redirect

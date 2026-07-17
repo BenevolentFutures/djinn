@@ -82,9 +82,18 @@ phase below should be agent-drivable and self-validating. The only human-gated s
       `daemon-reload`/`enable` — just non-blocking `start` of sshd + connman (no reload → no dropped jobs).
       sha256 `6bd82972…4837d`.
 
-## Phase 5 — Own the screen + controls (the handoff surface)
-- [ ] Coexist-or-replace strategy for `engine.service`; prove we can draw arbitrary pixels to `/dev/fb0`.
-- [ ] Tap the internal MIDI bus → read every physical control.
+## Phase 5 — Own the screen + controls (the handoff surface) — IN PROGRESS
+Full substrate + methodology: `research/PHASE5-substrate.md`. Deck-side code: `deck/` (static Go, armhf).
+- [x] **Own the screen (2026-07-17).** Prove we can draw arbitrary pixels to `/dev/fb0` (800×1280 BGRX,
+      displayed 90° CW → landscape 1280×800). Takeover = stop `engine.service` (DRM master) → draw →
+      restart. Reversible per boot. Strategy chosen: **replace via mode switch, not coexist** (no compositor).
+      Rotation validated **autonomously via the C920 webcam** ("DJINN" read upright). `deck/fb` + `cmd/{fbtest,orient}`.
+- [x] **Read the touchscreen (2026-07-17).** `/dev/input/event0` (ILI2117), raw 0–2048, mapped to landscape
+      coords (`fb.MapTouch`); finger-paint demo tracked the finger, webcam-confirmed. `cmd/{touchcal,touchpaint}`.
+- [ ] Tap the internal MIDI bus (`hw:0,0,0` "PRIME GO Control Surface", seq 16:0) → read every physical
+      control. Snoop as a parallel ALSA-seq subscriber (no need to stop Engine).
+- [ ] Transport: deck daemon → Mac keystroke injector over the Ethernet Link (MVP); composite USB
+      HID+CDC gadget later (kernel support confirmed). → the **vibe-coding input surface** (first artifact).
 - [ ] Package a clean, documented API/base layer → **hand off to Tower 1 and Tower 2.**
 
 ---
