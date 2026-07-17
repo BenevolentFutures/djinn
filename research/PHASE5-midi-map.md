@@ -70,6 +70,11 @@ Message conventions observed on the bus:
 | Control | Ch | Type | Message | Behavior | Verified |
 |---|:---:|---|---|---|---|
 | **Performance pads** | 2 / 3 | RGB pad buttons | Notes **15–22** | momentary, **fixed velocity 127** (not pressure/velocity-sensitive). Bank A = pads 1–4 → notes **15,16,17,18**; Bank B = pads 5–8 → notes **19,20,21,22**. RGB LED set via SysEx (see below). | ✓ snoop (left, all 8) |
+
+> **Pad note = f(bank, pad-position) ONLY — pad mode does not change it.** Verified: pad 1 emits note 15
+> identically in Hot Cue, Loop, and Roll modes; the mode is purely Engine-side interpretation. **Bank** is a
+> simple 2-state toggle (each press = note 14, flips A↔B; no third bank, so a double-press just toggles
+> twice). To interpret a pad press, a tower must track the current **bank** but can ignore the pad **mode**.
 | **Hot Cue** (pad mode) | 2 / 3 | Button | Note **11** | momentary | ✓ snoop (left) |
 | **Loop** (pad mode) | 2 / 3 | Button | Note **12** | momentary | ✓ snoop (left) |
 | **Roll** (pad mode) | 2 / 3 | Button | Note **13** | momentary | ✓ snoop (left) |
