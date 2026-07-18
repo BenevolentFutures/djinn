@@ -15,6 +15,7 @@ package fb
 
 import (
 	"encoding/binary"
+	"math"
 	"os"
 	"syscall"
 	"unsafe"
@@ -218,6 +219,35 @@ func (b *FB) MapTouch(rawX, rawY int) (px, py int) {
 		py = b.H - 1
 	}
 	return px, py
+}
+
+// RRectFill fills a rectangle with circular corners of radius r (clamped to
+// min(w,h)/2), drawn as per-row inset spans — the primitive behind capsule /
+// cartouche shapes. r = 0 degenerates to FillRect.
+func (b *FB) RRectFill(x, y, w, h, r int, c uint32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	if m := w / 2; r > m {
+		r = m
+	}
+	if m := h / 2; r > m {
+		r = m
+	}
+	for yy := 0; yy < h; yy++ {
+		ins := 0
+		d := -1
+		if yy < r {
+			d = r - 1 - yy
+		} else if yy >= h-r {
+			d = yy - (h - r)
+		}
+		if d >= 0 {
+			f := float64(d) + 0.5
+			ins = r - int(math.Round(math.Sqrt(float64(r*r)-f*f)))
+		}
+		b.FillRect(x+ins, y+yy, w-2*ins, 1, c)
+	}
 }
 
 // FillCircle fills a disc of radius r centered at landscape (cx,cy).

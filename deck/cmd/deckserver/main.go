@@ -60,11 +60,62 @@ func (b Button) hit(px, py int) bool {
 
 func (b Button) fill() uint32 { return fb.RGB(b.R, b.G, b.B) }
 
-// screenCmd is the Mac→deck layout push.
+// screenCmd is the Mac→deck layout push (legacy button-grid protocol).
 type screenCmd struct {
 	T       string   `json:"t"`
 	Title   string   `json:"title"`
 	Buttons []Button `json:"buttons"`
+}
+
+// sceneCmd is the generic draw-list push: ordered primitives + tap hit-regions
+// decoupled from the visuals. The deck stays semantics-free — it renders items
+// and reports taps on hits; the Mac owns every meaning.
+//
+//	{"t":"scene","bg":[11,11,22],
+//	 "items":[{"k":"rect","x":0,"y":0,"w":10,"h":10,"c":[255,0,0]},
+//	          {"k":"rrect","x":..,"r":18,"th":3,"c":[..],"f":[..]},   // th=0 → pure fill
+//	          {"k":"circle","x":cx,"y":cy,"r":9,"c":[..]},
+//	          {"k":"text","s":"SEKHEM","x":..,"y":..,"sc":3,"c":[..]},
+//	          {"k":"stamp","spr":"ankh","x":..,"y":..,"sc":3,"c":[..]}],
+//	 "hits":[{"id":"workspace:2","x":40,"y":100,"w":386,"h":160,"c":[..]}]}
+//
+// Sprites are uploaded once per connection via {"t":"defs","sprites":{name:
+// ["..X..", ...]}} — rows of '.'/'X', drawn scaled by sc in the stamp's color.
+type sceneItem struct {
+	K   string  `json:"k"`
+	X   int     `json:"x"`
+	Y   int     `json:"y"`
+	W   int     `json:"w"`
+	H   int     `json:"h"`
+	R   int     `json:"r"`
+	TH  int     `json:"th"`
+	SC  int     `json:"sc"`
+	S   string  `json:"s"`
+	Spr string  `json:"spr"`
+	C   []uint8 `json:"c"`
+	F   []uint8 `json:"f"`
+}
+type sceneHit struct {
+	ID         string  `json:"id"`
+	X, Y, W, H int
+	C          []uint8 `json:"c"` // optional press-flash color
+}
+type sceneCmd struct {
+	T     string      `json:"t"`
+	BG    []uint8     `json:"bg"`
+	Items []sceneItem `json:"items"`
+	Hits  []sceneHit  `json:"hits"`
+}
+type defsCmd struct {
+	T       string              `json:"t"`
+	Sprites map[string][]string `json:"sprites"`
+}
+
+func rgbOf(c []uint8, def uint32) uint32 {
+	if len(c) == 3 {
+		return fb.RGB(c[0], c[1], c[2])
+	}
+	return def
 }
 
 // tapEvent / helloEvent are deck→Mac.
@@ -100,18 +151,43 @@ type display struct {
 	b       *fb.FB
 	title   string
 	buttons []Button
+	scene   *sceneCmd           // non-nil → scene mode wins over the legacy grid
+	sprites map[string][]string // uploaded via {"t":"defs"}
 }
 
 func (d *display) setScreen(c screenCmd) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.scene = nil
 	d.title = c.Title
 	d.buttons = c.Buttons
 	d.renderAll()
 }
 
+func (d *display) setScene(c sceneCmd) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.scene = &c
+	d.renderAll()
+}
+
+func (d *display) setDefs(c defsCmd) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.sprites == nil {
+		d.sprites = map[string][]string{}
+	}
+	for k, v := range c.Sprites {
+		d.sprites[k] = v
+	}
+}
+
 // renderAll assumes the lock is held.
 func (d *display) renderAll() {
+	if d.scene != nil {
+		d.renderScene()
+		return
+	}
 	b := d.b
 	b.Clear(colBG)
 	if d.title != "" {
@@ -121,6 +197,55 @@ func (d *display) renderAll() {
 		d.drawButton(btn, false)
 	}
 	b.Present() // blit the finished frame in one shot (no visible clear-then-draw)
+}
+
+// renderScene draws the current scene's items in order. Assumes the lock is held.
+func (d *display) renderScene() {
+	b := d.b
+	s := d.scene
+	bg := rgbOf(s.BG, colBG)
+	b.Clear(bg)
+	for _, it := range s.Items {
+		col := rgbOf(it.C, colLabel)
+		switch it.K {
+		case "rect":
+			b.FillRect(it.X, it.Y, it.W, it.H, col)
+		case "rrect":
+			b.RRectFill(it.X, it.Y, it.W, it.H, it.R, col)
+			if it.TH > 0 {
+				r2 := it.R - it.TH
+				if r2 < 0 {
+					r2 = 0
+				}
+				b.RRectFill(it.X+it.TH, it.Y+it.TH, it.W-2*it.TH, it.H-2*it.TH, r2, rgbOf(it.F, bg))
+			}
+		case "circle":
+			b.FillCircle(it.X, it.Y, it.R, col)
+		case "text":
+			sc := it.SC
+			if sc < 1 {
+				sc = 1
+			}
+			b.Text(it.S, it.X, it.Y, sc, col)
+		case "stamp":
+			rows, ok := d.sprites[it.Spr]
+			if !ok {
+				continue
+			}
+			sc := it.SC
+			if sc < 1 {
+				sc = 1
+			}
+			for r, row := range rows {
+				for ci, ch := range row {
+					if ch == 'X' {
+						b.FillRect(it.X+ci*sc, it.Y+r*sc, sc, sc, col)
+					}
+				}
+			}
+		}
+	}
+	b.Present()
 }
 
 // drawButton assumes the lock is held.
@@ -152,6 +277,23 @@ func (d *display) drawButton(btn Button, pressed bool) {
 func (d *display) press(px, py int) (string, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.scene != nil {
+		for _, h := range d.scene.Hits {
+			if px >= h.X && px < h.X+h.W && py >= h.Y && py < h.Y+h.H {
+				// press flash: a bright frame around the hit region
+				fc := rgbOf(h.C, colPressed)
+				for t := 0; t < 3; t++ {
+					d.b.FillRect(h.X+t, h.Y+t, h.W-2*t, 1, fc)
+					d.b.FillRect(h.X+t, h.Y+h.H-1-t, h.W-2*t, 1, fc)
+					d.b.FillRect(h.X+t, h.Y+t, 1, h.H-2*t, fc)
+					d.b.FillRect(h.X+h.W-1-t, h.Y+t, 1, h.H-2*t, fc)
+				}
+				d.b.Present()
+				return h.ID, true
+			}
+		}
+		return "", false
+	}
 	for _, btn := range d.buttons {
 		if btn.hit(px, py) {
 			d.drawButton(btn, true)
@@ -165,6 +307,10 @@ func (d *display) press(px, py int) (string, bool) {
 func (d *display) releaseAll() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.scene != nil {
+		d.renderAll() // re-render the scene (clears the press flash)
+		return
+	}
 	for _, btn := range d.buttons {
 		d.drawButton(btn, false)
 	}
@@ -342,6 +488,22 @@ func runConnection(conn net.Conn, d *display) {
 			}
 			d.setScreen(c)
 			fmt.Fprintf(os.Stderr, "rendered %d buttons\n", len(c.Buttons))
+		case "scene":
+			var c sceneCmd
+			if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+				fmt.Fprintf(os.Stderr, "bad scene: %v\n", err)
+				continue
+			}
+			d.setScene(c)
+			fmt.Fprintf(os.Stderr, "rendered scene: %d items, %d hits\n", len(c.Items), len(c.Hits))
+		case "defs":
+			var c defsCmd
+			if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+				fmt.Fprintf(os.Stderr, "bad defs: %v\n", err)
+				continue
+			}
+			d.setDefs(c)
+			fmt.Fprintf(os.Stderr, "defs: %d sprites\n", len(c.Sprites))
 		case "poweroff":
 			// Shift+Eject on the surface, confirmed by the Mac brain's 2s
 			// long-hold, asks the whole unit to shut down. Sync first so the
