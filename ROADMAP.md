@@ -102,6 +102,14 @@ Full substrate + methodology: `research/PHASE5-substrate.md`. Deck-side code: `d
       physical taps fire `c11 select-workspace` (webcam-confirmed). Composite USB HID+CDC gadget later
       (kernel support confirmed). Runtime note: the Mac daemon must live in a **c11 pane** (c11 CLI is
       session-scoped; LaunchAgent/orphan lose access).
+- [x] **Flicker-free deck rendering — double-buffered fb (2026-07-17).** The panel scanned out `/dev/fb0`
+      while `renderAll` cleared+redrew it, so every screen push flashed blank-then-fill. `fb.FB` now draws
+      into an off-screen `back` buffer; `Present()` blits `back→mem` in one copy at frame completion (called
+      by deckserver's `renderAll`/`press`/`releaseAll`/`splash` and the other fb tools). Compiles native +
+      ARMv7, on master. **TODO: validate on the deck** (deferred — deck was in DJ mode at build time).
+      **Upgrade (1b):** a single memcpy can leave a brief sub-frame tear seam; a true page-flip (allocate
+      `yres_virtual = 2*yres`, draw to the hidden half, `FBIOPAN_DISPLAY` in `Present()` — pan ioctl already
+      wired in `fb.Open`) would make the swap atomic/vsync'd with zero seam. Documented on `fb.Present`.
 - [x] **Own the audio out (2026-07-17).** `deck/cmd/tone` — a **pure-Go ALSA player** (no cgo, raw
       `SNDRV_PCM` ioctls via `yobert/alsa`) played a tone out the JP11 codec (`pcmC1D0p`), **heard live on
       the headphones**. Same Engine-stop takeover as the screen. Codec = 4ch S32_LE @ 44100; **ch0/ch1 =
