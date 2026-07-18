@@ -28,9 +28,16 @@ const (
 )
 
 // FB is an open, mmap'd framebuffer presenting a landscape canvas.
+//
+// Double-buffered: every draw lands in the off-screen `back` slice; Present()
+// blits `back` → the scanned-out `mem` in one shot. Callers draw a whole frame
+// then Present() once, so the panel only ever jumps from complete-old-frame to
+// complete-new-frame — the display never scans out a half-cleared buffer, which
+// is what caused the visible flicker when drawing straight to `mem`.
 type FB struct {
 	f      *os.File
-	mem    []byte
+	mem    []byte // scanned-out framebuffer (mmap of /dev/fb0) — write only via Present
+	back   []byte // off-screen draw target, same layout/length as mem
 	bufW   uint32 // portrait buffer width  (xres, 800)
 	bufH   uint32 // portrait buffer height (yres, 1280)
 	stride uint32 // bytes per buffer row
@@ -83,11 +90,27 @@ func Open() (*FB, error) {
 		f.Close()
 		return nil, err
 	}
+	// Seed the back buffer with whatever's currently on screen so the first
+	// Present() after a partial draw never shows uninitialized garbage.
+	back := make([]byte, len(mem))
+	copy(back, mem)
 	return &FB{
-		f: f, mem: mem, bufW: bufW, bufH: bufH, stride: stride,
+		f: f, mem: mem, back: back, bufW: bufW, bufH: bufH, stride: stride,
 		W: int(bufH), H: int(bufW), // landscape = swapped
 	}, nil
 }
+
+// Present blits the off-screen back buffer to the scanned-out framebuffer in one
+// pass. Call once per complete frame. A single linear copy is fast (~a few ms for
+// the whole panel) and, unlike clear-then-draw straight to mem, never leaves a
+// blank/partial frame visible.
+//
+// This copy can leave a brief sub-frame tear seam (scanout reading mem mid-copy).
+// FUTURE (page-flip / true double-buffer): if the driver allows yres_virtual =
+// 2*yres, allocate a second frame in the mmap, draw to the hidden half, and
+// FBIOPAN_DISPLAY here instead of copying — an atomic, vsync'd swap with zero
+// seam. The pan ioctl is already wired in Open(). Blit is the portable fallback.
+func (b *FB) Present() { copy(b.mem, b.back) }
 
 func (b *FB) Close() {
 	syscall.Munmap(b.mem)
@@ -98,6 +121,7 @@ func (b *FB) Close() {
 func RGB(r, g, b uint8) uint32 { return uint32(r)<<16 | uint32(g)<<8 | uint32(b) }
 
 // Set writes one pixel in landscape coordinates (0,0 = physical top-left).
+// Draws into the off-screen back buffer; call Present() to make it visible.
 func (b *FB) Set(px, py int, c uint32) {
 	if px < 0 || py < 0 || px >= b.W || py >= b.H {
 		return
@@ -105,7 +129,7 @@ func (b *FB) Set(px, py int, c uint32) {
 	bx := uint32(py)
 	by := b.bufH - 1 - uint32(px)
 	off := by*b.stride + bx*4
-	binary.LittleEndian.PutUint32(b.mem[off:], c)
+	binary.LittleEndian.PutUint32(b.back[off:], c)
 }
 
 // Clear fills the whole canvas.
@@ -215,7 +239,7 @@ func (b *FB) SetBuffer(bx, by int, c uint32) {
 		return
 	}
 	off := uint32(by)*b.stride + uint32(bx)*4
-	binary.LittleEndian.PutUint32(b.mem[off:], c)
+	binary.LittleEndian.PutUint32(b.back[off:], c)
 }
 
 // Char draws one glyph at landscape (x,y), each font pixel scaled to scale x scale.

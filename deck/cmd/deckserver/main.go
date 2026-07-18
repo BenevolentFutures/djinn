@@ -120,6 +120,7 @@ func (d *display) renderAll() {
 	for _, btn := range d.buttons {
 		d.drawButton(btn, false)
 	}
+	b.Present() // blit the finished frame in one shot (no visible clear-then-draw)
 }
 
 // drawButton assumes the lock is held.
@@ -154,6 +155,7 @@ func (d *display) press(px, py int) (string, bool) {
 	for _, btn := range d.buttons {
 		if btn.hit(px, py) {
 			d.drawButton(btn, true)
+			d.b.Present() // show the press highlight immediately
 			return btn.ID, true
 		}
 	}
@@ -166,6 +168,7 @@ func (d *display) releaseAll() {
 	for _, btn := range d.buttons {
 		d.drawButton(btn, false)
 	}
+	d.b.Present()
 }
 
 func (d *display) splash(msg string) {
@@ -174,6 +177,7 @@ func (d *display) splash(msg string) {
 	d.b.Clear(colBG)
 	d.b.Text("DJINN DECK", d.b.W/2-fb.TextWidth("DJINN DECK", 4)/2, d.b.H/2-60, 4, colTitle)
 	d.b.Text(msg, d.b.W/2-fb.TextWidth(msg, 2)/2, d.b.H/2+10, 2, colDim)
+	d.b.Present()
 }
 
 // link holds the current live connection to the Mac and serializes writes to it.

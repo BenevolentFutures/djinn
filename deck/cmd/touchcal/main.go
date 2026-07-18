@@ -82,6 +82,7 @@ func main() {
 	drawTarget(b, b.W-m, b.H-m, "4", white)                  // BR
 	drawTarget(b, b.W/2, b.H/2, "5", fb.RGB(240, 210, 30))   // center
 	b.Text("TAP 1 2 3 4 5 IN ORDER", b.W/2-fb.TextWidth("TAP 1 2 3 4 5 IN ORDER", 4)/2, m+40, 4, white)
+	b.Present() // fb is double-buffered — blit the finished frame
 
 	f, err := os.OpenFile(*dev, os.O_RDONLY, 0)
 	if err != nil {

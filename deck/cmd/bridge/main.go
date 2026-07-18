@@ -192,6 +192,7 @@ func main() {
 	for _, btn := range buttons {
 		drawButton(b, btn, false)
 	}
+	b.Present() // fb is double-buffered — blit the finished frame
 
 	var snd *sender
 	if *mac != "" {
@@ -215,6 +216,7 @@ func main() {
 	release := func() {
 		if activeIdx >= 0 {
 			drawButton(b, buttons[activeIdx], false)
+			b.Present()
 			activeIdx = -1
 		}
 	}
@@ -249,6 +251,7 @@ func main() {
 						if buttons[i].hit(px, py) {
 							activeIdx = i
 							drawButton(b, buttons[i], true)
+							b.Present() // show the press highlight immediately
 							fmt.Printf("TAP (%d,%d) -> %q\n", px, py, buttons[i].Label+string(buttons[i].Glyph))
 							if snd != nil {
 								snd.send(buttons[i].Intent)

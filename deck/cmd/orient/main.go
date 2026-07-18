@@ -51,6 +51,7 @@ func main() {
 	bw := fb.TextWidth("DJINN", bigScale)
 	bh := 7 * bigScale
 	b.Text("DJINN", (b.W-bw)/2, (b.H-bh)/2, bigScale, fb.RGB(240, 240, 240))
+	b.Present() // fb is double-buffered — blit the finished frame
 
 	fmt.Printf("drawn; holding %ds\n", *hold)
 	time.Sleep(time.Duration(*hold) * time.Second)

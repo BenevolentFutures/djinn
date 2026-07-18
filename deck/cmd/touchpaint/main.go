@@ -51,6 +51,7 @@ func main() {
 		b.FillCircle(r.x, r.y, 26, fb.RGB(60, 66, 84))
 		b.FillCircle(r.x, r.y, 18, fb.RGB(12, 14, 20))
 	}
+	b.Present() // fb is double-buffered — blit the finished frame
 
 	f, err := os.OpenFile(*dev, os.O_RDONLY, 0)
 	if err != nil {
@@ -102,6 +103,7 @@ func main() {
 		if down && mtX >= 0 && mtY >= 0 {
 			px, py := b.MapTouch(mtX, mtY)
 			b.FillCircle(px, py, 9, fb.RGB(60, 220, 255))
+			b.Present() // show each dab live
 		}
 	}
 	fmt.Println("done")
