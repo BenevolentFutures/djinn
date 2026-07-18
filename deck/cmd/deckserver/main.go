@@ -176,6 +176,37 @@ func (d *display) splash(msg string) {
 	d.b.Text(msg, d.b.W/2-fb.TextWidth(msg, 2)/2, d.b.H/2+10, 2, colDim)
 }
 
+// link holds the current live connection to the Mac and serializes writes to it.
+// The MIDI and touch goroutines run for the whole session and send through here;
+// across a reconnect, main swaps the connection with set(). Sends while
+// disconnected (conn == nil) are dropped — the Mac re-pushes the full layout on
+// every (re)connect, so nothing needs to be buffered.
+type link struct {
+	mu   sync.Mutex
+	conn net.Conn
+}
+
+func (l *link) set(c net.Conn) {
+	l.mu.Lock()
+	l.conn = c
+	l.mu.Unlock()
+}
+
+// send marshals v and writes it to the live connection, or drops it if we're
+// mid-reconnect. A short write deadline keeps a half-open socket from wedging the
+// caller; the reader goroutine remains the authority on when a link has dropped.
+func (l *link) send(v any) {
+	line, _ := json.Marshal(v)
+	line = append(line, '\n')
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.conn == nil {
+		return
+	}
+	l.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	l.conn.Write(line) // an error just means the link is going down; reader catches it
+}
+
 func main() {
 	hold := flag.Int("hold", 300, "seconds to run before restoring the deck")
 	dev := flag.String("dev", "/dev/input/event0", "touch input device")
@@ -183,100 +214,162 @@ func main() {
 	mac := flag.String("mac", "", "Mac brain address host:port (e.g. 169.254.86.224:8790)")
 	flag.Parse()
 
-	b, err := fb.Open()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "fb open:", err)
-		os.Exit(1)
-	}
-	defer b.Close()
-	d := &display{b: b}
-	d.splash("connecting to mac ...")
-
 	if *mac == "" {
 		fmt.Fprintln(os.Stderr, "fatal: -mac required (host:port of the Mac brain)")
 		os.Exit(2)
 	}
 
-	conn, err := net.DialTimeout("tcp", *mac, 5*time.Second)
+	b, err := fb.Open()
 	if err != nil {
-		d.splash("no mac: " + err.Error())
-		fmt.Fprintf(os.Stderr, "dial %s: %v\n", *mac, err)
-		time.Sleep(3 * time.Second)
+		fmt.Fprintln(os.Stderr, "fb open:", err)
 		os.Exit(1)
 	}
-	defer conn.Close()
-	fmt.Fprintf(os.Stderr, "connected to mac %s\n", *mac)
-	d.splash("connected — waiting for layout ...")
+	defer b.Close() // final exit only — the fb takeover persists across reconnects
+	d := &display{b: b}
+	d.splash("connecting to mac ...")
 
-	var writeMu sync.Mutex
-	sendJSON := func(v any) {
-		writeMu.Lock()
-		defer writeMu.Unlock()
-		line, _ := json.Marshal(v)
-		conn.Write(append(line, '\n'))
-	}
-	send := func(e outEvent) { sendJSON(e) }
-	send(outEvent{T: "hello"})
+	deadline := time.Now().Add(time.Duration(*hold) * time.Second)
+	lk := &link{}
 
-	// Stream the physical control surface (jogs/pads/faders/buttons) up to the
-	// Mac. Requires engine.service stopped (we're the sole MIDI consumer, so the
-	// controls become pure input with no DJ side effects).
+	// Stream the physical control surface (jogs/pads/faders/buttons) up to the Mac
+	// for the whole session. Engine stays stopped the entire time (we're the sole
+	// MIDI consumer), so we keep the device across reconnects; sends drop harmlessly
+	// while the link is down.
 	if *midiDev != "" {
-		go streamMIDI(*midiDev, sendJSON)
+		go streamMIDI(*midiDev, lk.send)
 	}
 
-	// reader: apply commands from the Mac (screen pushes + control messages)
-	go func() {
-		sc := bufio.NewScanner(conn)
-		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-		for sc.Scan() {
-			// peek the type first — the Mac multiplexes screen pushes and
-			// out-of-band control messages (e.g. poweroff) on one socket.
-			var probe struct {
-				T string `json:"t"`
-			}
-			if err := json.Unmarshal(sc.Bytes(), &probe); err != nil {
-				fmt.Fprintf(os.Stderr, "bad cmd: %v\n", err)
-				continue
-			}
-			switch probe.T {
-			case "screen":
-				var c screenCmd
-				if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
-					fmt.Fprintf(os.Stderr, "bad screen: %v\n", err)
-					continue
-				}
-				d.setScreen(c)
-				fmt.Fprintf(os.Stderr, "rendered %d buttons\n", len(c.Buttons))
-			case "poweroff":
-				// Shift+Eject on the surface, confirmed by the Mac brain's 2s
-				// long-hold, asks the whole unit to shut down. Sync first so the
-				// filesystem is consistent, then poweroff. This ends the session.
-				fmt.Fprintln(os.Stderr, "POWEROFF requested by mac — syncing + shutting down")
-				d.splash("POWERING OFF")
-				exec.Command("sync").Run()
-				if err := exec.Command("/sbin/poweroff").Run(); err != nil {
-					fmt.Fprintf(os.Stderr, "/sbin/poweroff failed: %v — trying poweroff\n", err)
-					exec.Command("poweroff").Run()
-				}
-			default:
-				// unknown command type: ignore (forward-compatible)
+	// Touch runs for the whole session too, writing taps through the live link.
+	go touchLoop(d, b, *dev, lk.send, deadline)
+
+	// Reconnect loop: dial (retrying through link flaps), serve until the
+	// connection drops, redial — until the -hold cap. The fb + engine takeover
+	// persist throughout; only the TCP connection churns. This replaces the old
+	// external SSH `for` loop and the manual `kill $(pidof …)` redial step.
+	for time.Now().Before(deadline) {
+		conn := dialWithRetry(*mac, deadline, d)
+		if conn == nil {
+			break // deadline reached while dialing
+		}
+		fmt.Fprintf(os.Stderr, "connected to mac %s\n", *mac)
+		conn.SetReadDeadline(deadline) // unblocks the reader cleanly at the hold cap
+		lk.set(conn)
+		lk.send(outEvent{T: "hello"})
+		d.splash("connected — waiting for layout ...")
+
+		runConnection(conn, d) // returns on EOF / read error / hold-cap read deadline
+
+		lk.set(nil)
+		conn.Close()
+		if time.Now().Before(deadline) {
+			fmt.Fprintln(os.Stderr, "mac connection dropped — reconnecting")
+			d.splash("reconnecting to mac ...")
+		}
+	}
+	fmt.Println("done")
+}
+
+// dialWithRetry dials the Mac, retrying with backoff (immediate first attempt,
+// then 500ms doubling to a 3s cap) until it connects or the hold deadline passes.
+// This is what rides out the 15-30s link-local flap after an engine restart
+// ("network is unreachable"). Returns nil if the deadline is reached first.
+func dialWithRetry(mac string, deadline time.Time, d *display) net.Conn {
+	backoff := 500 * time.Millisecond
+	logged := false
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("tcp", mac, 5*time.Second)
+		if err == nil {
+			return conn
+		}
+		if !logged {
+			fmt.Fprintf(os.Stderr, "dial %s: %v (retrying)\n", mac, err)
+			logged = true
+		}
+		d.splash("reconnecting to mac ...")
+		if !sleepUntil(backoff, deadline) {
+			return nil
+		}
+		if backoff < 3*time.Second {
+			if backoff *= 2; backoff > 3*time.Second {
+				backoff = 3 * time.Second
 			}
 		}
-	}()
+	}
+	return nil
+}
 
-	// touch loop
-	f, err := os.OpenFile(*dev, os.O_RDONLY, 0)
+// sleepUntil sleeps for d, but never past deadline. Returns false if there is no
+// time left (deadline already reached).
+func sleepUntil(d time.Duration, deadline time.Time) bool {
+	if rem := time.Until(deadline); rem < d {
+		d = rem
+	}
+	if d <= 0 {
+		return false
+	}
+	time.Sleep(d)
+	return true
+}
+
+// runConnection serves one live connection: it applies screen pushes and handles
+// out-of-band control messages (e.g. poweroff), multiplexed on the one socket,
+// until the connection drops (reader EOF / error) or the hold-cap read deadline
+// fires — then returns so main can redial or exit. The Mac re-pushes the full
+// layout on every (re)connect, so a resumed connection re-renders on its own.
+func runConnection(conn net.Conn, d *display) {
+	sc := bufio.NewScanner(conn)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		// peek the type first — the Mac multiplexes screen pushes and out-of-band
+		// control messages (e.g. poweroff) on one socket.
+		var probe struct {
+			T string `json:"t"`
+		}
+		if err := json.Unmarshal(sc.Bytes(), &probe); err != nil {
+			fmt.Fprintf(os.Stderr, "bad cmd: %v\n", err)
+			continue
+		}
+		switch probe.T {
+		case "screen":
+			var c screenCmd
+			if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
+				fmt.Fprintf(os.Stderr, "bad screen: %v\n", err)
+				continue
+			}
+			d.setScreen(c)
+			fmt.Fprintf(os.Stderr, "rendered %d buttons\n", len(c.Buttons))
+		case "poweroff":
+			// Shift+Eject on the surface, confirmed by the Mac brain's 2s
+			// long-hold, asks the whole unit to shut down. Sync first so the
+			// filesystem is consistent, then poweroff. This ends the session.
+			fmt.Fprintln(os.Stderr, "POWEROFF requested by mac — syncing + shutting down")
+			d.splash("POWERING OFF")
+			exec.Command("sync").Run()
+			if err := exec.Command("/sbin/poweroff").Run(); err != nil {
+				fmt.Fprintf(os.Stderr, "/sbin/poweroff failed: %v — trying poweroff\n", err)
+				exec.Command("poweroff").Run()
+			}
+		default:
+			// unknown command type: ignore (forward-compatible)
+		}
+	}
+}
+
+// touchLoop reads the touchscreen for the whole session, giving instant local
+// press feedback and streaming taps up through the live link. It runs until the
+// hold deadline (a timer closes the input fd) — the same -hold cap that ends main
+// — so it survives across reconnects without ever re-opening the input device.
+func touchLoop(d *display, b *fb.FB, dev string, send func(any), deadline time.Time) {
+	f, err := os.OpenFile(dev, os.O_RDONLY, 0)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "open input:", err)
-		os.Exit(1)
+		return
 	}
 	defer f.Close()
-	go func() { time.Sleep(time.Duration(*hold) * time.Second); f.Close() }()
+	go func() { time.Sleep(time.Until(deadline)); f.Close() }()
 
 	var mtX, mtY int = -1, -1
 	down := false
-	deadline := time.Now().Add(time.Duration(*hold) * time.Second)
 	var ev [16]byte
 	for time.Now().Before(deadline) {
 		if _, err := f.Read(ev[:]); err != nil {
@@ -315,7 +408,6 @@ func main() {
 			}
 		}
 	}
-	fmt.Println("done")
 }
 
 // streamMIDI reads the raw MIDI control surface and forwards each decoded channel
