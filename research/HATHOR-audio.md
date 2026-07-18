@@ -9,11 +9,16 @@ the single biggest risk: **can this deck produce audio under our control, and ca
 
 ## TL;DR — verdict: **GO** ✅ (unconditional)
 
-- **Audio out is fully proven, including audible sound.** Our own code opens the codec and clocks audio
-  out at 44.1 kHz (I verified our process was the PCM's `owner_pid` with the frame clock advancing at
-  44.1 kHz on data we generated), and a concurrent session on **2026-07-17 heard the tone live on the
-  headphones** (`research/PHASE5-substrate.md`, commit `75f1326`). The make-or-break question — *can our
-  code drive this codec and make sound* — is answered **yes**.
+- **Audio out is proven, including audible sound — on the Cue/Headphone output.** Our own code opens the
+  codec and clocks audio out at 44.1 kHz (I verified our process was the PCM's `owner_pid` with the frame
+  clock advancing at 44.1 kHz on data we generated), and a concurrent session on **2026-07-17 heard the
+  tone live on the headphones** (`research/PHASE5-substrate.md`, commit `75f1326`). The make-or-break
+  question — *can our code drive this codec and make sound* — is answered **yes**.
+- **⚠️ Only the Cue/Headphone out (ch0/ch1) was actually heard.** The **Main/Master and Booth outs
+  (ch2/ch3) are UNTESTED** — inferred from being silent on headphones, not confirmed by patching a
+  monitor into those jacks. No reason to expect a problem (same codec, same DAC, same PCM), but it is not
+  yet verified. One-minute patch-and-play closes it (see §7). This is housekeeping, not a risk to the
+  verdict.
 - **Latency is pro-grade:** a pure-Go writer under `SCHED_FIFO` held a **2.90 ms buffer (64-frame period)
   with zero underruns**, and every size up to 46 ms ran clean with ~0 real-time drift.
 - **DSP headroom is enormous:** the heaviest realistic kernels (quality sinc SRC, FFT keylock) run
@@ -28,8 +33,8 @@ the single biggest risk: **can this deck produce audio under our control, and ca
   *is* analog pots. Channel map (by ear): **ch0/ch1 = Headphone/Cue L/R (confirmed)**, ch2/ch3 =
   Master/Booth (inferred). No codec unmute needed after Engine stop — routing stays live.
 
-**Only remaining loose end (not a risk):** confirm ch2/ch3 → Master/Booth by patching those outputs (see
-§7). The audio engine is green-lit.
+**Only remaining loose end (not a risk):** we tested **Cue only** — confirm the **Main/Master + Booth outs
+(ch2/ch3)** by patching those outputs and replaying `tone -chan N` (see §7). The audio engine is green-lit.
 
 ---
 
@@ -219,12 +224,13 @@ enabled), not a blocker for the player's output path. `caprec` is kept as docume
 
 ---
 
-## 7. Acoustic confirmation — done (headphones); one output still to patch
+## 7. Acoustic confirmation — Cue only; Main/Booth still to patch
 
-**Audible output is already confirmed.** A concurrent 2026-07-17 session heard the `tone` player live on
-the Prime Go's headphones and mapped **ch0/ch1 = Headphone/Cue L/R by ear** (`PHASE5-substrate.md`, commit
-`75f1326`). So the full path — our code → codec DAC → analog out → jack → *audible* — is closed on the
-Cue output.
+**Audible output is confirmed on the Cue/Headphone out — and only there.** A concurrent 2026-07-17 session
+heard the `tone` player live on the Prime Go's headphones and mapped **ch0/ch1 = Headphone/Cue L/R by
+ear** (`PHASE5-substrate.md`, commit `75f1326`). So the full path — our code → codec DAC → analog out →
+jack → *audible* — is closed **on the Cue output**. The **Main/Master and Booth outs were never patched**,
+so their audible output is inferred, not verified.
 
 I attempted an independent automated re-confirmation via the C920 mic and it came back null (FFT of a 7 s
 capture during a 1 kHz tone: 1 kHz band = 0.8 % of energy, dominated by ~87 Hz room noise). That's a

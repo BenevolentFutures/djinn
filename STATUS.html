@@ -324,7 +324,7 @@
         <li><span class="bx y">✔</span>Full MIDI control map — every control → ch + note/CC + behavior (<span class="mono">PHASE5-midi-map.md</span>); all 5 "special" controls emit</li>
         <li><span class="bx y">✔</span>Transport: deck→Mac over the Ethernet Link — generic deck device server + Mac brain (JSON/TCP); first artifact <b style="color:var(--green)">Sekhem Prime</b> switches c11 workspaces from the touchscreen (webcam-validated)</li>
         <li><span class="bx y">✔</span>Own the audio out — pure-Go ALSA tone (<span class="mono">cmd/tone</span>) out the JP11 codec, heard on headphones; 4ch S32_LE@44.1k, ch0/1 = Cue L/R, level in software</li>
-        <li><span class="bx y">✔</span>Hathor audio feasibility = <b style="color:var(--green)">GO</b> — pure-Go RT writer clean to <b>2.9 ms</b> buffer (0 xrun, SCHED_FIFO); DSP headroom <b>150–235× realtime/core</b> × 4 cores; owner_pid-verified. Probes <span class="mono">cmd/{alat,dspbench,caprec}</span>; verdict <span class="mono">research/HATHOR-audio.md</span></li>
+        <li><span class="bx y">✔</span>Hathor audio feasibility = <b style="color:var(--green)">GO</b> — pure-Go RT writer clean to <b>2.9 ms</b> buffer (0 xrun, SCHED_FIFO); DSP headroom <b>150–235× realtime/core</b> × 4 cores; owner_pid-verified. <b style="color:var(--amber)">Cue out heard; Main/Booth inferred (untested)</b>. Probes <span class="mono">cmd/{alat,dspbench,caprec}</span>; verdict <span class="mono">research/HATHOR-audio.md</span></li>
         <li><span class="bx n">·</span>Package a clean base layer → Sekhem + Hathor</li>
       </ul>
     </div>
