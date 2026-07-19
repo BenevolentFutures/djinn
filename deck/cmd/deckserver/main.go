@@ -12,6 +12,11 @@
 //	                 "w":380,"h":150,"r":30,"g":40,"b":60}, ...]}
 //	deck → Mac:  {"t":"tap","id":"workspace:2"}      (on press)
 //	deck → Mac:  {"t":"hello"}                       (once, on connect)
+//	Mac → deck:  {"t":"ping"}                        (heartbeat, every ~5s)
+//
+// Liveness: the Mac pings every ~5s; if NOTHING arrives for pingIdleTimeout the
+// link is declared dead and we redial. This catches the half-open case (brain
+// killed without a FIN reaching us) that an EOF-only reader waits on forever.
 //
 // Requires engine.service stopped (fb is the DRM master); launch with the
 // reversible trap pattern from ../../BRIDGE.md so the deck always recovers.
@@ -402,12 +407,17 @@ func main() {
 			break // deadline reached while dialing
 		}
 		fmt.Fprintf(os.Stderr, "connected to mac %s\n", *mac)
-		conn.SetReadDeadline(deadline) // unblocks the reader cleanly at the hold cap
+		// Kernel keepalive is the backstop for a half-open link; the primary
+		// liveness check is the rolling idle deadline in runConnection.
+		if tc, ok := conn.(*net.TCPConn); ok {
+			tc.SetKeepAlive(true)
+			tc.SetKeepAlivePeriod(5 * time.Second)
+		}
 		lk.set(conn)
 		lk.send(outEvent{T: "hello"})
 		d.splash("connected — waiting for layout ...")
 
-		runConnection(conn, d) // returns on EOF / read error / hold-cap read deadline
+		runConnection(conn, d, deadline) // returns on EOF / read error / idle timeout
 
 		lk.set(nil)
 		conn.Close()
@@ -461,15 +471,34 @@ func sleepUntil(d time.Duration, deadline time.Time) bool {
 	return true
 }
 
+// pingIdleTimeout declares the link dead when nothing (pings included) arrives
+// for this long. The Mac pings every ~5s, so this tolerates a few lost beats
+// while still recovering a half-open link in well under half a minute.
+const pingIdleTimeout = 20 * time.Second
+
 // runConnection serves one live connection: it applies screen pushes and handles
 // out-of-band control messages (e.g. poweroff), multiplexed on the one socket,
-// until the connection drops (reader EOF / error) or the hold-cap read deadline
-// fires — then returns so main can redial or exit. The Mac re-pushes the full
-// layout on every (re)connect, so a resumed connection re-renders on its own.
-func runConnection(conn net.Conn, d *display) {
+// until the connection drops (reader EOF / error) or goes silent past
+// pingIdleTimeout (or the hold cap) — then returns so main can redial or exit.
+// The Mac re-pushes the full layout on every (re)connect, so a resumed
+// connection re-renders on its own.
+func runConnection(conn net.Conn, d *display, deadline time.Time) {
 	sc := bufio.NewScanner(conn)
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for sc.Scan() {
+	for {
+		// rolling idle deadline: every received line (the ~5s pings count)
+		// buys another pingIdleTimeout, capped at the session hold deadline.
+		idle := time.Now().Add(pingIdleTimeout)
+		if idle.After(deadline) {
+			idle = deadline
+		}
+		conn.SetReadDeadline(idle)
+		if !sc.Scan() {
+			if err := sc.Err(); err != nil {
+				fmt.Fprintf(os.Stderr, "read: %v\n", err)
+			}
+			return
+		}
 		// peek the type first — the Mac multiplexes screen pushes and out-of-band
 		// control messages (e.g. poweroff) on one socket.
 		var probe struct {
@@ -504,6 +533,8 @@ func runConnection(conn net.Conn, d *display) {
 			}
 			d.setDefs(c)
 			fmt.Fprintf(os.Stderr, "defs: %d sprites\n", len(c.Sprites))
+		case "ping":
+			// heartbeat — its arrival already refreshed the idle deadline
 		case "poweroff":
 			// Shift+Eject on the surface, confirmed by the Mac brain's 2s
 			// long-hold, asks the whole unit to shut down. Sync first so the
