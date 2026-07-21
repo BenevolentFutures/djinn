@@ -41,6 +41,7 @@ import (
 )
 
 const (
+	evSyn         = 0x00
 	evKey         = 0x01
 	evAbs         = 0x03
 	absX          = 0x00
@@ -49,6 +50,7 @@ const (
 	absMTPosY     = 0x36
 	absMTTracking = 0x39
 	btnTouch      = 0x14a
+	keyPower      = 116 // KEY_POWER — assumed for the gpio-keys button; unverified on this hardware, so powerLoop logs every event
 )
 
 // Button is a rendered touch target pushed down by the Mac.
@@ -366,6 +368,8 @@ func main() {
 	hold := flag.Int("hold", 300, "seconds to run before restoring the deck")
 	dev := flag.String("dev", "/dev/input/event0", "touch input device")
 	midiDev := flag.String("midi", "/dev/snd/midiC0D0", "raw MIDI control-surface device; empty to disable")
+	pwrDev := flag.String("pwr", "/dev/input/event1", "power button input device (gpio-keys); empty to disable")
+	offline := flag.Int("offline", 600, "seconds without the Mac brain before exiting so the wrapper restores engine; 0 disables")
 	mac := flag.String("mac", "", "Mac brain address host:port (e.g. 169.254.86.224:8790)")
 	flag.Parse()
 
@@ -397,14 +401,29 @@ func main() {
 	// Touch runs for the whole session too, writing taps through the live link.
 	go touchLoop(d, b, *dev, lk.send, deadline)
 
+	// The physical power button works for the whole session, Mac or no Mac.
+	if *pwrDev != "" {
+		go powerLoop(d, *pwrDev, deadline)
+	}
+
 	// Reconnect loop: dial (retrying through link flaps), serve until the
-	// connection drops, redial — until the -hold cap. The fb + engine takeover
-	// persist throughout; only the TCP connection churns. This replaces the old
-	// external SSH `for` loop and the manual `kill $(pidof …)` redial step.
+	// connection drops, redial — until the -hold cap, or until the brain has
+	// been gone for -offline seconds, whichever comes first. The fb + engine
+	// takeover persist throughout; only the TCP connection churns.
+	offlineDur := time.Duration(*offline) * time.Second
+	lostAt := time.Now() // no brain yet — the offline clock starts at launch
 	for time.Now().Before(deadline) {
-		conn := dialWithRetry(*mac, deadline, d)
+		conn := dialWithRetry(*mac, offlineDeadline(lostAt, offlineDur, deadline), d)
 		if conn == nil {
-			break // deadline reached while dialing
+			if time.Now().Before(deadline) {
+				// The offline cap (not the session hold) expired: give up so
+				// the wrapper restores engine and the deck — power button,
+				// standalone use — is a working Denon again.
+				fmt.Fprintf(os.Stderr, "no mac for %s — exiting to restore engine\n", offlineDur)
+				d.splash("brain offline — restoring Denon UI")
+				time.Sleep(2 * time.Second)
+			}
+			break
 		}
 		fmt.Fprintf(os.Stderr, "connected to mac %s\n", *mac)
 		// Kernel keepalive is the backstop for a half-open link; the primary
@@ -421,6 +440,7 @@ func main() {
 
 		lk.set(nil)
 		conn.Close()
+		lostAt = time.Now() // the offline clock restarts at every drop
 		if time.Now().Before(deadline) {
 			fmt.Fprintln(os.Stderr, "mac connection dropped — reconnecting")
 			d.splash("reconnecting to mac ...")
@@ -536,16 +556,9 @@ func runConnection(conn net.Conn, d *display, deadline time.Time) {
 		case "ping":
 			// heartbeat — its arrival already refreshed the idle deadline
 		case "poweroff":
-			// Shift+Eject on the surface, confirmed by the Mac brain's 2s
-			// long-hold, asks the whole unit to shut down. Sync first so the
-			// filesystem is consistent, then poweroff. This ends the session.
-			fmt.Fprintln(os.Stderr, "POWEROFF requested by mac — syncing + shutting down")
-			d.splash("POWERING OFF")
-			exec.Command("sync").Run()
-			if err := exec.Command("/sbin/poweroff").Run(); err != nil {
-				fmt.Fprintf(os.Stderr, "/sbin/poweroff failed: %v — trying poweroff\n", err)
-				exec.Command("poweroff").Run()
-			}
+			// The Mac brain's confirmed Eject gesture asks the whole unit to
+			// shut down. This ends the session.
+			powerOff(d, "requested by mac")
 		default:
 			// unknown command type: ignore (forward-compatible)
 		}
@@ -605,6 +618,117 @@ func touchLoop(d *display, b *fb.FB, dev string, send func(any), deadline time.T
 			}
 		}
 	}
+}
+
+// powerOff syncs and shuts the unit down. Shared by the Mac-requested poweroff
+// control message and the local power-button long-press.
+func powerOff(d *display, why string) {
+	fmt.Fprintf(os.Stderr, "POWEROFF (%s) — syncing + shutting down\n", why)
+	d.splash("POWERING OFF")
+	exec.Command("sync").Run()
+	if err := exec.Command("/sbin/poweroff").Run(); err != nil {
+		fmt.Fprintf(os.Stderr, "/sbin/poweroff failed: %v — trying poweroff\n", err)
+		exec.Command("poweroff").Run()
+	}
+}
+
+// pwrHold is the long-press threshold for the physical power button — deliberate
+// friction so a brush of the rear-panel button can't kill a live session.
+const pwrHold = 2 * time.Second
+
+// pwrDecision is what one gpio-keys event means to the hold state machine.
+type pwrDecision int
+
+const (
+	pwrIgnore pwrDecision = iota
+	pwrArm                // KEY_POWER down — start the hold timer
+	pwrCancel             // KEY_POWER up — abort an armed hold
+)
+
+// decodePowerEvent classifies one evdev event from the gpio-keys device.
+// Autorepeat (value 2) is ignored so a held button arms exactly once.
+func decodePowerEvent(typ, code uint16, val int32) pwrDecision {
+	if typ != evKey || code != keyPower {
+		return pwrIgnore
+	}
+	switch val {
+	case 1:
+		return pwrArm
+	case 0:
+		return pwrCancel
+	}
+	return pwrIgnore
+}
+
+// pwrMachine turns the decoded event stream into at most one fire per
+// continuous hold: fire runs holdFor after an arm that was never canceled.
+type pwrMachine struct {
+	holdFor time.Duration
+	fire    func()
+	timer   *time.Timer
+}
+
+func (m *pwrMachine) feed(d pwrDecision) {
+	switch d {
+	case pwrArm:
+		if m.timer == nil {
+			m.timer = time.AfterFunc(m.holdFor, m.fire)
+		}
+	case pwrCancel:
+		if m.timer != nil {
+			m.timer.Stop()
+			m.timer = nil
+		}
+	}
+}
+
+// powerLoop watches the gpio-keys device (the physical power button) for the whole
+// session and powers the unit off after a pwrHold long-press — with or without a
+// live Mac link. This is the deck's survival off-switch: engine.service is stopped
+// while we own the screen so nobody else hears this button, and the unit has an
+// internal battery, so without this a deck whose brain disappears has no path to
+// off until the -hold cap expires.
+//
+// Every non-sync event is logged: keyPower=116 is an assumption on this hardware,
+// and the first live session confirms (or corrects) it from this log line.
+func powerLoop(d *display, dev string, deadline time.Time) {
+	f, err := os.OpenFile(dev, os.O_RDONLY, 0)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "open power input:", err)
+		return
+	}
+	defer f.Close()
+	go func() { time.Sleep(time.Until(deadline)); f.Close() }()
+
+	m := &pwrMachine{holdFor: pwrHold, fire: func() { powerOff(d, "power button held") }}
+	var ev [16]byte
+	for time.Now().Before(deadline) {
+		if _, err := f.Read(ev[:]); err != nil {
+			break
+		}
+		typ := binary.LittleEndian.Uint16(ev[8:])
+		code := binary.LittleEndian.Uint16(ev[10:])
+		val := int32(binary.LittleEndian.Uint32(ev[12:]))
+		if typ == evSyn {
+			continue
+		}
+		fmt.Fprintf(os.Stderr, "gpio-keys type=%d code=%d value=%d\n", typ, code, val)
+		m.feed(decodePowerEvent(typ, code, val))
+	}
+}
+
+// offlineDeadline caps a redial at lostAt+offline — the give-up point where we
+// exit so the launch wrapper restores engine.service and the deck is a working
+// stock Denon again — without ever exceeding the session hold deadline.
+// offline <= 0 disables the cap entirely (redial until -hold, the old behavior).
+func offlineDeadline(lostAt time.Time, offline time.Duration, hold time.Time) time.Time {
+	if offline <= 0 {
+		return hold
+	}
+	if d := lostAt.Add(offline); d.Before(hold) {
+		return d
+	}
+	return hold
 }
 
 // streamMIDI reads the raw MIDI control surface and forwards each decoded channel
